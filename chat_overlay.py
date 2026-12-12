@@ -2425,6 +2425,161 @@ def _format_verdict(info, table, max_h, want, log):
     return verdict
 
 
+# ----------------------------------------------------------------------------- tải nhiều luồng / parallel download
+# yt-dlp tải file http(s) bằng MỘT kết nối, và YouTube hạn tốc mỗi kết nối. Bộ tải này chia file thành các đoạn
+# PAR_CHUNK byte (YouTube không hạn tốc đoạn <= ~10 MB) rồi tải PAR_CONN đoạn cùng lúc, ghi thẳng vào đúng vị trí.
+# Mọi trục trặc (server không hỗ trợ Range, file nhỏ…) -> tự rơi về bộ tải mặc định của yt-dlp.
+# yt-dlp downloads an http(s) file over ONE connection and YouTube throttles each connection. This downloader
+# splits the file into PAR_CHUNK-byte ranges, fetches PAR_CONN at once and writes each at its offset. If anything
+# is off (no Range support, small file…) it falls back to yt-dlp's own downloader.
+PAR_CONN = 8
+PAR_CHUNK = 8 * 1024 * 1024
+PAR_MIN_SIZE = 16 * 1024 * 1024
+
+
+def _install_parallel_http(yt_dlp):
+    import queue
+    try:
+        from yt_dlp.downloader import PROTOCOL_MAP
+        from yt_dlp.downloader.http import HttpFD
+        from yt_dlp.networking import Request
+    except Exception:
+        return
+    if getattr(PROTOCOL_MAP.get("https"), "_chatoverlay_parallel", False):
+        return
+
+    class ParallelHttpFD(HttpFD):
+        _chatoverlay_parallel = True
+
+        def real_download(self, filename, info_dict):
+            tmp = None
+            try:
+                if (filename == "-" or info_dict.get("is_live") or self.params.get("ratelimit")
+                        or self.params.get("test") or self.params.get("nopart")
+                        or not str(info_dict.get("url", "")).startswith(("http://", "https://"))):
+                    raise _ParFallback()
+                tmp = self.temp_name(filename)
+                return self._parallel(filename, tmp, info_dict)
+            except Cancelled:
+                raise
+            except Exception:
+                if tmp:
+                    try:
+                        os.remove(tmp)
+                    except OSError:
+                        pass
+                return super().real_download(filename, info_dict)
+
+        def _open(self, url, headers, start, end):
+            h = dict(headers)
+            h["Range"] = "bytes=%d-%d" % (start, end)
+            return self.ydl.urlopen(Request(url, headers=h))
+
+        def _parallel(self, filename, tmp, info_dict):
+            url = info_dict["url"]
+            headers = dict(info_dict.get("http_headers") or {})
+            r = self._open(url, headers, 0, 0)         # thăm dò: server có hiểu Range và file dài bao nhiêu
+            try:
+                m = re.match(r"bytes\s+0-0/(\d+)", r.headers.get("Content-Range") or "")
+                ok = r.status == 206 and m
+                if ok:
+                    r.read()        # 1 byte; nếu server bỏ qua Range thì đóng ngay, không đọc cả file
+            finally:
+                r.close()
+            if not ok:
+                raise _ParFallback()
+            total = int(m.group(1))
+            if total < PAR_MIN_SIZE:
+                raise _ParFallback()
+            self.report_destination(filename)
+            with open(tmp, "wb") as fh:
+                fh.truncate(total)
+            chunks = queue.Queue()
+            for s in range(0, total, PAR_CHUNK):
+                chunks.put((s, min(s + PAR_CHUNK, total) - 1))
+            lock = threading.Lock()
+            got = [0]
+            stop = threading.Event()
+
+            def fetch(s, e):
+                pos, tries = s, 0
+                while pos <= e and not stop.is_set():
+                    try:
+                        resp = self._open(url, headers, pos, e)
+                        try:
+                            if resp.status != 206:
+                                raise IOError("HTTP %s" % resp.status)
+                            with open(tmp, "r+b") as fh:
+                                fh.seek(pos)
+                                while not stop.is_set():
+                                    blk = resp.read(256 * 1024)
+                                    if not blk:
+                                        break
+                                    blk = blk[:e + 1 - pos]
+                                    fh.write(blk)
+                                    pos += len(blk)
+                                    with lock:
+                                        got[0] += len(blk)
+                                    if pos > e:
+                                        break
+                        finally:
+                            resp.close()
+                        if pos <= e and not stop.is_set():
+                            raise IOError("short read")
+                    except Exception:
+                        tries += 1
+                        if tries > 8 or stop.is_set():
+                            raise
+                        stop.wait(min(2 ** tries, 20))     # mạng chập chờn: chờ rồi tải tiếp đúng chỗ dở / resume the same spot
+
+            def worker():
+                while not stop.is_set():
+                    try:
+                        s, e = chunks.get_nowait()
+                    except queue.Empty:
+                        return
+                    fetch(s, e)
+
+            n = max(1, min(PAR_CONN, chunks.qsize()))
+            t0 = time.time()
+            ex = ThreadPoolExecutor(max_workers=n)
+            futs = [ex.submit(worker) for _ in range(n)]
+            last_t, last_b, speed = t0, 0, 0.0
+            try:
+                while not all(f.done() for f in futs):
+                    time.sleep(0.25)
+                    for f in futs:
+                        if f.done() and f.exception():
+                            raise f.exception()
+                    now = time.time()
+                    with lock:
+                        b = got[0]
+                    if now - last_t >= 0.5:
+                        inst = (b - last_b) / (now - last_t)
+                        speed = inst if speed == 0 else 0.6 * speed + 0.4 * inst
+                        last_t, last_b = now, b
+                    self._hook_progress({"status": "downloading", "downloaded_bytes": b, "total_bytes": total,
+                                         "speed": speed, "eta": (total - b) / speed if speed > 0 else None,
+                                         "elapsed": now - t0, "filename": filename, "tmpfilename": tmp}, info_dict)
+                for f in futs:
+                    f.result()
+            finally:
+                stop.set()
+                ex.shutdown(wait=True)
+            if got[0] != total or os.path.getsize(tmp) != total:
+                raise IOError("size mismatch")
+            self.try_rename(tmp, filename)
+            self._hook_progress({"status": "finished", "downloaded_bytes": total, "total_bytes": total,
+                                 "filename": filename, "elapsed": time.time() - t0}, info_dict)
+            return True
+
+    PROTOCOL_MAP["https"] = PROTOCOL_MAP["http"] = ParallelHttpFD
+
+
+class _ParFallback(Exception):
+    pass
+
+
 def download_video(url, out_dir, max_h=0, delete_src=False, log=print, progress=None, cancel=None, work_dir="",
                    kind="both", list_only=False, cookie_dirs=()):
     """Tải video (AV1 hoặc VP9→H.264). Trả về đường dẫn file cuối.
@@ -2478,7 +2633,10 @@ def download_video(url, out_dir, max_h=0, delete_src=False, log=print, progress=
     base = {"quiet": True, "no_warnings": True, "noprogress": True, "logger": ylog, "noplaylist": True,
             "cachedir": ycache, "ffmpeg_location": os.path.dirname(ffmpeg) if ffmpeg else None,
             "retries": 10, "fragment_retries": 10, "extractor_retries": 5, "socket_timeout": 30,
+            "concurrent_fragment_downloads": 16,    # HLS/DASH: nhiều mảnh cùng lúc / many fragments at once
             "retry_sleep_functions": {k: (lambda n: min(2 ** n, 30)) for k in ("http", "fragment", "extractor")}}
+    if not list_only:
+        _install_parallel_http(yt_dlp)
     jsr = _js_runtimes()
     if jsr:                  # tải bộ giải (ejs) từ GitHub nếu thiếu, lưu trong cachedir / fetch the solver if missing
         base["js_runtimes"] = jsr
@@ -3304,6 +3462,64 @@ def _png_bytes(im):
     return base64.b64encode(buf.getvalue())
 
 
+class _TaskbarProgress:
+    """Thanh tiến trình trên biểu tượng app ở taskbar Windows (ITaskbarList3). Lỗi gì cũng bỏ qua, không ảnh hưởng app.
+    Progress bar on the app's Windows taskbar button (ITaskbarList3). Any failure is ignored."""
+    NONE, INDETERMINATE, NORMAL = 0, 1, 2
+
+    def __init__(self, root):
+        self.root, self.p, self.fn, self.last = root, None, {}, None
+        if os.name != "nt":
+            return
+        try:
+            import ctypes
+            from ctypes import wintypes
+            ole32 = ctypes.OleDLL("ole32")
+            ole32.CoInitialize(None)
+
+            class GUID(ctypes.Structure):
+                _fields_ = [("a", ctypes.c_ulong), ("b", ctypes.c_ushort), ("c", ctypes.c_ushort),
+                            ("d", ctypes.c_ubyte * 8)]
+            clsid, iid, p = GUID(), GUID(), ctypes.c_void_p()
+            ole32.CLSIDFromString("{56FDF344-FD6D-11d0-958A-006097C9A090}", ctypes.byref(clsid))
+            ole32.CLSIDFromString("{EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF}", ctypes.byref(iid))
+            ole32.CoCreateInstance(ctypes.byref(clsid), None, 1, ctypes.byref(iid), ctypes.byref(p))
+            vt = ctypes.cast(p, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
+            proto = ctypes.WINFUNCTYPE
+            ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p)(vt[3])(p)             # HrInit
+            self.fn = {"value": proto(ctypes.HRESULT, ctypes.c_void_p, wintypes.HWND, ctypes.c_ulonglong,
+                                      ctypes.c_ulonglong)(vt[9]),
+                       "state": proto(ctypes.HRESULT, ctypes.c_void_p, wintypes.HWND, ctypes.c_int)(vt[10])}
+            self.p, self._keep = p, (ole32, vt)
+        except Exception:
+            self.p = None
+
+    def _hwnd(self):
+        import ctypes
+        self.root.update_idletasks()
+        return ctypes.windll.user32.GetAncestor(self.root.winfo_id(), 2)    # GA_ROOT
+
+    def set(self, frac):
+        """frac: 0..1 = có %, -1 = không rõ %, None = tắt. / 0..1 = percent, -1 = unknown, None = off."""
+        if not self.p:
+            return
+        key = None if frac is None else (-1 if frac < 0 else int(frac * 1000))
+        if key == self.last:
+            return
+        self.last = key
+        try:
+            h = self._hwnd()
+            if key is None:
+                self.fn["state"](self.p, h, self.NONE)
+            elif key < 0:
+                self.fn["state"](self.p, h, self.INDETERMINATE)
+            else:
+                self.fn["state"](self.p, h, self.NORMAL)
+                self.fn["value"](self.p, h, key, 1000)
+        except Exception:
+            pass
+
+
 def launch_gui():
     try:
         import queue
@@ -3326,6 +3542,7 @@ def launch_gui():
     root.title(APP_TITLE)
     root.minsize(780, 720)
     _set_window_icon(root, tk)
+    tbar = _TaskbarProgress(root)
     q = queue.Queue()
     cancel_ev = threading.Event()
     busy = [False]
@@ -3619,6 +3836,7 @@ def launch_gui():
         set_busy(True)
         W["pb"].config(mode="determinate")
         W["pb"]["value"] = 0
+        tbar.set(-1)
         save()
 
     def start(preview):
@@ -3773,6 +3991,7 @@ def launch_gui():
         pb = W["pb"]
         pb.stop()
         pb.config(mode="determinate")
+        tbar.set(None)
 
     def poll():
         try:
@@ -3788,6 +4007,7 @@ def launch_gui():
                         continue
                     if ph != "vdl":              # hết giai đoạn tải thì xoá tốc độ / clear the speed outside downloading
                         speed.set("")
+                    tbar.set(-1 if ph == "chat" else f)
                     if ph == "chat":
                         status.set(T("ph_chat", mb=f / 1e6))
                     elif f < 0:                  # không biết % (đọc danh sách, ghép) / unknown % (listing, merging)

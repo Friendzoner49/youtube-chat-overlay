@@ -26,6 +26,7 @@ NAME = "ChatOverlay"
 EXCLUDES = ["numpy", "scipy", "pandas", "matplotlib", "torch", "onnxruntime", "ctranslate2", "transformers",
             "huggingface_hub", "av", "imageio", "cv2", "PyQt5", "PyQt6", "PySide2", "PySide6", "IPython",
             "jupyter", "notebook", "pytest",
+            "cryptography", "secretstorage", "setuptools", "pkg_resources",   # yt-dlp/app không import (đã thử) / unused, tested
             "PIL._avif"]   # AVIF (7,8 MB) app không dùng: avatar/emoji là JPEG/PNG/WebP / AVIF unused (7.8 MB)
 
 

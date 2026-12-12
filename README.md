@@ -54,7 +54,8 @@ Prefer running from source? See [Run from source](#run-from-source).
 - **Resolution first →** if VP9 or H.264 is sharper than AV1, that one is used (e.g. VP9 only 360p but H.264 1080p → H.264 1080p, kept as is).
 - **No AV1 →** sharpest VP9, converted with FFmpeg (`h264_nvenc`, VBR 15 Mbit/s, AAC 320k) to `_final.mp4`, which DaVinci Resolve and Premiere open reliably.
 - **Video only / audio only.** Audio only saves the original **m4a (AAC)**, with no re-encoding.
-- Progress bar with download speed, Cancel, and resume after a dropped connection.
+- Progress bar with download speed (also shown on the taskbar icon), Cancel, and resume after a dropped connection.
+- Fast: the video is split into pieces fetched 8 at a time (several times faster than one connection on YouTube); if a server doesn't allow that, it quietly falls back to the normal download.
 
 **Everything else:** download the chat straight from a link, bilingual GUI (English / Tiếng Việt), a full command line, and in-app **yt-dlp updates**.
 

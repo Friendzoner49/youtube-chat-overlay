@@ -54,7 +54,8 @@ Muốn chạy từ mã nguồn? Xem [Chạy từ mã nguồn](#chạy-từ-mã-n
 - **Độ phân giải xét trước →** VP9 hoặc H.264 nét hơn AV1 thì lấy bản đó (vd VP9 chỉ 360p mà H.264 có 1080p → lấy H.264 1080p, giữ nguyên).
 - **Không có AV1 →** tải VP9 nét nhất rồi đổi bằng FFmpeg (`h264_nvenc`, VBR 15 Mbit/s, AAC 320k) thành `_final.mp4`, DaVinci Resolve và Premiere đọc chắc chắn.
 - **Chỉ hình / chỉ tiếng.** Chỉ tiếng lưu đúng **m4a (AAC)** gốc, không đổi mã.
-- Có thanh tiến độ kèm tốc độ tải, nút Huỷ, và tải tiếp được khi bị đứt mạng.
+- Có thanh tiến độ kèm tốc độ tải (hiện cả trên biểu tượng app ở taskbar), nút Huỷ, và tải tiếp được khi bị đứt mạng.
+- Tải nhanh: video được chia thành nhiều đoạn, tải 8 đoạn cùng lúc (nhanh hơn nhiều lần so với một kết nối trên YouTube); nếu máy chủ không cho phép thì tự quay về cách tải thường.
 
 **Ngoài ra:** tải chat thẳng từ link, giao diện song ngữ Việt / Anh, đầy đủ dòng lệnh, và **cập nhật yt-dlp** ngay trong app.
 
