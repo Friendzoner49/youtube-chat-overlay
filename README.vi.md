@@ -24,13 +24,13 @@ Không cần cài Python. Giải nén rồi chạy.
 
 | Nền tảng | Tải | Dung lượng | Ghi chú |
 |---|---|---|---|
-| **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~23 MB | Giải nén, chạy `ChatOverlay.exe` |
-| **macOS** (Apple Silicon) | [**ChatOverlay-macos.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Chưa ký: xem [lần đầu mở trên macOS](#lần-đầu-mở-trên-macos) |
+| **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~90 MB | **Giải nén cả thư mục**, rồi chạy `ChatOverlay.exe`. Đã kèm sẵn FFmpeg |
+| **macOS** (Apple Silicon) | [**ChatOverlay-macos.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Cần FFmpeg (`brew install ffmpeg`). Chưa ký: xem [lần đầu mở trên macOS](#lần-đầu-mở-trên-macos) |
 
 Mọi bản phát hành và ghi chú thay đổi: [Releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases). Các bản build do GitHub Actions tự tạo từ chính repo này.
 
-**Bạn cần cài thêm [FFmpeg](https://ffmpeg.org/download.html)** (không đóng gói kèm):
-Windows `winget install Gyan.FFmpeg` · macOS `brew install ffmpeg`. Hoặc đặt `ffmpeg.exe` và `ffprobe.exe` cạnh app.
+**Windows: không phải cài thêm gì.** [FFmpeg](https://ffmpeg.org/) đã nằm sẵn trong thư mục `ffmpeg` của file zip. Hãy giải nén **toàn bộ** zip (chuột phải → *Extract All*) và giữ nguyên thư mục `ChatOverlay`: mở exe ngay trong cửa sổ xem zip, hoặc chép riêng `ChatOverlay.exe` ra ngoài thì sẽ không chạy được.
+**macOS:** FFmpeg không đi kèm, cài một lần bằng `brew install ffmpeg`. Chạy từ mã nguồn cũng cần FFmpeg (xem [Chạy từ mã nguồn](#chạy-từ-mã-nguồn)).
 
 Muốn chạy từ mã nguồn? Xem [Chạy từ mã nguồn](#chạy-từ-mã-nguồn).
 
@@ -223,7 +223,7 @@ Các lề này cũng được dùng để tính *Position X/Y* cho DaVinci in tr
 
 ## Mẹo và xử lý lỗi
 
-- **“Không tìm thấy ffmpeg”:** cài FFmpeg và thêm thư mục `bin` vào `PATH`, hoặc chép `ffmpeg.exe` và `ffprobe.exe` cạnh app.
+- **“Không tìm thấy ffmpeg”:** trên Windows, hãy giải nén toàn bộ zip và giữ thư mục `ffmpeg` cạnh `ChatOverlay.exe` (phần mềm diệt virus có thể đã cách ly nó: khôi phục lại). Trên macOS hoặc khi chạy từ mã nguồn, cài FFmpeg (`brew install ffmpeg` / `winget install Gyan.FFmpeg`) hoặc chép `ffmpeg.exe` và `ffprobe.exe` cạnh app.
 - **Tải chat lỗi:** bấm **Kiểm tra cập nhật yt-dlp** ở tab Tải video (YouTube hay đổi). Chỉ video đã từng livestream và còn bật chat replay mới có chat để tải. Video giới hạn tuổi hoặc dành cho hội viên cần `cookies.txt`.
 - **Rớt mạng khi tải:** chat dài cần hàng trăm yêu cầu liên tiếp. App tự thử lại mỗi yêu cầu tối đa 10 lần, rồi tải lại đúng đoạn đó thêm tối đa 3 vòng, nên tải tiếp từ chỗ dừng. Log hiện dòng `⚠ Mất kết nối…`. Nếu vẫn lỗi, kiểm tra mạng, thử tắt VPN hoặc tính năng quét HTTPS của phần mềm diệt virus.
 - **Dung lượng đĩa:** các khung hình khác nhau được dựng vào thư mục tạm trước khi mã hoá, khoảng 1–1,5 GB mỗi giờ chat ở 1080p. Hãy chọn *Thư mục làm việc* trên ổ còn trống. Đặt *Hiệu ứng trượt* = `0` giảm số khung khoảng 6 lần.
@@ -246,7 +246,7 @@ Các lề này cũng được dùng để tính *Position X/Y* cho DaVinci in tr
 [MIT](LICENSE).
 
 Thành phần bên thứ ba:
-- [FFmpeg](https://ffmpeg.org/legal.html) (LGPL/GPL): **không** đóng gói kèm, cài riêng.
+- [FFmpeg](https://ffmpeg.org/legal.html) (bản GPL của [BtbN](https://github.com/BtbN/FFmpeg-Builds)): đóng gói kèm nguyên vẹn trong zip Windows (`ffmpeg\LICENSE.txt`); trên macOS **không** đóng gói, cài riêng.
 - [Pillow](https://github.com/python-pillow/Pillow/blob/main/LICENSE) (MIT-CMU) và [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE) (Unlicense): đóng gói sẵn trong các bản phát hành.
 
 Khi đăng nội dung chat, hãy tôn trọng điều khoản của YouTube và quyền riêng tư của người xem.

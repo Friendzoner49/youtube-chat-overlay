@@ -78,10 +78,12 @@ STRINGS = {
     "enc_na": ("  ! Máy này không dùng được bộ mã hoá {e} – chuyển sang tự động chọn",
                "  ! Encoder {e} is not available on this machine – picking one automatically"),
     "no_chat": ("Không tìm thấy file chat JSON.", "Chat JSON file not found."),
-    "no_ffmpeg": ("Không tìm thấy ffmpeg. Cài ffmpeg (https://ffmpeg.org) và thêm vào PATH, "
-                  "hoặc đặt ffmpeg.exe cạnh file chat_overlay.py.",
-                  "ffmpeg not found. Install ffmpeg (https://ffmpeg.org) and add it to PATH, "
-                  "or put ffmpeg.exe next to chat_overlay.py."),
+    "no_ffmpeg": ("Không tìm thấy ffmpeg. Nếu bạn tải bản Windows: hãy giải nén TOÀN BỘ file zip và giữ thư mục "
+                  "ffmpeg cạnh ChatOverlay.exe. Trên Mac: chạy 'brew install ffmpeg'. Hoặc cài ffmpeg "
+                  "(https://ffmpeg.org) và thêm vào PATH.",
+                  "ffmpeg not found. On the Windows download: extract the WHOLE zip and keep the ffmpeg folder "
+                  "next to ChatOverlay.exe. On Mac: run 'brew install ffmpeg'. Or install ffmpeg "
+                  "(https://ffmpeg.org) and add it to PATH."),
     "burn_video": ("Chế độ 'ghép thẳng vào video' cần chọn file video.", "'Burn into video' mode needs a video file."),
     "s_read": ("1) Đọc file chat…", "1) Reading chat file…"),
     "no_msgs": ("File không có tin nhắn chat nào đọc được.", "No readable chat messages in this file."),

@@ -24,13 +24,13 @@ No Python needed. Unzip and run.
 
 | Platform | Download | Size | Notes |
 |---|---|---|---|
-| **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~23 MB | Unzip, run `ChatOverlay.exe` |
-| **macOS** (Apple Silicon) | [**ChatOverlay-macos.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Unsigned: see [first launch on macOS](#macos-first-launch) |
+| **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~90 MB | **Unzip the whole folder**, then run `ChatOverlay.exe`. FFmpeg is included |
+| **macOS** (Apple Silicon) | [**ChatOverlay-macos.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Needs FFmpeg (`brew install ffmpeg`). Unsigned: see [first launch on macOS](#macos-first-launch) |
 
 All releases and change notes: [Releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases). Builds are produced automatically by GitHub Actions from this repository.
 
-**You also need [FFmpeg](https://ffmpeg.org/download.html)** (not bundled):
-Windows `winget install Gyan.FFmpeg` · macOS `brew install ffmpeg`. Or put `ffmpeg.exe` and `ffprobe.exe` next to the app.
+**Windows: nothing else to install.** [FFmpeg](https://ffmpeg.org/) is bundled in the `ffmpeg` folder inside the zip. Extract the **whole zip** (right-click → *Extract All*) and keep the `ChatOverlay` folder intact: running the exe from inside the zip viewer, or copying only `ChatOverlay.exe` out of the folder, won't work.
+**macOS:** FFmpeg is not bundled, install it once with `brew install ffmpeg`. Running from source also needs FFmpeg (see [Run from source](#run-from-source)).
 
 Prefer running from source? See [Run from source](#run-from-source).
 
@@ -227,7 +227,7 @@ These margins are also used to compute the DaVinci *Position X/Y* printed in the
 
 ## Troubleshooting
 
-- **"ffmpeg not found":** install FFmpeg and add its `bin` folder to `PATH`, or copy `ffmpeg.exe` and `ffprobe.exe` next to the app.
+- **"ffmpeg not found":** on Windows, extract the whole zip and keep the `ffmpeg` folder next to `ChatOverlay.exe` (an antivirus may have quarantined it: restore it). On macOS or from source, install FFmpeg (`brew install ffmpeg` / `winget install Gyan.FFmpeg`) or copy `ffmpeg.exe` and `ffprobe.exe` next to the app.
 - **Chat download fails:** press **Check for yt-dlp update** in the Download video tab (YouTube changes often). Only past livestreams with chat replay enabled have a chat to download. Age-restricted or members-only streams need `cookies.txt`.
 - **Connection drops while downloading:** long chats need hundreds of requests in a row. The app retries each request up to 10 times and re-fetches the same part up to 3 more rounds, so it continues where it stopped. The log shows `⚠ Connection lost…`. If it still fails, check your network and try disabling VPN or your antivirus's HTTPS scanning.
 - **Disk space:** distinct frames are rendered to a temporary folder before encoding, roughly 1–1.5 GB per hour of chat at 1080p. Point the *Work folder* to a drive with free space. Setting *Slide animation* to `0` cuts the number of frames about sixfold.
@@ -252,7 +252,7 @@ In testing, all eight output types had exactly the expected number of frames, an
 [MIT](LICENSE).
 
 Third-party components:
-- [FFmpeg](https://ffmpeg.org/legal.html) (LGPL/GPL): **not** bundled, installed separately.
+- [FFmpeg](https://ffmpeg.org/legal.html) (GPL build by [BtbN](https://github.com/BtbN/FFmpeg-Builds)): bundled unmodified in the Windows zip (`ffmpeg\LICENSE.txt`); **not** bundled on macOS, installed separately.
 - [Pillow](https://github.com/python-pillow/Pillow/blob/main/LICENSE) (MIT-CMU) and [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE) (Unlicense): bundled in the release builds.
 
 Please respect YouTube's Terms of Service and the privacy of your viewers when publishing chat content.

@@ -14,7 +14,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt pyinstaller
-      - run: python build_exe.py
+      - run: python build_exe.py --bundle-ffmpeg
+      - name: Check bundled FFmpeg runs
+        shell: pwsh
+        run: |
+          ChatOverlay\ffmpeg\bin\ffmpeg.exe -version | Select-Object -First 1
+          ChatOverlay\ffmpeg\bin\ffprobe.exe -version | Select-Object -First 1
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path ChatOverlay -DestinationPath ChatOverlay-windows.zip
