@@ -2459,7 +2459,7 @@ def app_launch_updater(new_root):
             "-ProcId", str(os.getpid()), "-Src", new_root, "-Dst", SCRIPT_DIR,
             "-Backup", os.path.join(d, "backup"), "-Log", os.path.join(SCRIPT_DIR, "update.log"), "-Exe", exe]
     flags = 0x08000000 | 0x00000200          # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
-    subprocess.Popen(args, creationflags=flags, close_fds=True, cwd=d)
+    subprocess.Popen(args, creationflags=flags, close_fds=True, cwd=SCRIPT_DIR)   # đứng trong _update thì script không xoá được nó / a cwd inside _update would block its removal
 
 
 def app_git_pull(log=print):
