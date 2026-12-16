@@ -29,3 +29,7 @@ ffmpeg/
 ChatOverlay/
 build/
 *.spec
+
+# app self-update staging + log
+_update/
+update.log

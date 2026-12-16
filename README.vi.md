@@ -85,11 +85,17 @@ Dán link, chọn thư mục và (nếu muốn) độ phân giải tối đa, r�
 
 Ô **Tải gì** cho phép chỉ lấy phần cần dùng: *Hình + tiếng* (mặc định), *Chỉ hình* hoặc *Chỉ tiếng*. Chỉ tiếng giữ đúng đường **m4a (AAC)** gốc, nên phần mềm dựng nạp thẳng được và chất lượng đúng như YouTube lưu. Video nào không có m4a thì lấy bản tiếng tốt nhất còn lại và ghi chú trong log. File có đuôi tên `_video` / `_audio` nên không đè lên file hình + tiếng đã tải.
 
+Thêm hai lựa chọn tải trọn bộ một lần: *Hình + tiếng (ghép lại) + chat* và *Hình riêng + tiếng riêng + chat* (3 file). Live chat được lưu cạnh video, cùng tên, và tab Khung chat được điền sẵn file hình và file chat để xuất luôn. Nếu không tải được chat (video không có chat replay), video vẫn được giữ và log ghi lý do.
+
 Bản HDR được tránh khi có bản SDR; bản có DRM bị bỏ qua. Video giới hạn tuổi / dành cho hội viên dùng chung `cookies.txt` với phần tải chat.
+
+### Cập nhật app
+
+Mỗi lần mở (tối đa 1 lần/ngày), app xem trang Releases của repo này có bản mới không; nút **Kiểm tra bản mới** ở trên cùng dùng được bất cứ lúc nào, cạnh đó là số phiên bản đang dùng. Bản Windows (`.exe`): app hỏi trước, rồi tải `ChatOverlay-windows.zip`, đối chiếu mã SHA-256 mà GitHub ghi cho file đó, tự đóng, thay file và mở lại. `settings.json`, `work/`, `fonts/`, `yt-dlp-update/` và `cookies.txt` được giữ nguyên; có lỗi thì bản cũ được trả lại, chi tiết trong `update.log` cạnh `ChatOverlay.exe`. Chạy từ bản git clone thì app đề nghị `git pull`. Trên macOS app mở trang tải bản mới.
 
 ### Giữ yt-dlp luôn mới
 
-YouTube hay đổi nên app tự cập nhật được yt-dlp. Mỗi lần mở, nếu đã khoảng **1 tháng** chưa kiểm tra, app xem trên GitHub có yt-dlp mới không và hỏi trước khi làm gì; nút **Kiểm tra cập nhật yt-dlp** dùng được bất cứ lúc nào. File chính thức được tải từ bản phát hành của yt-dlp, đối chiếu mã SHA-256 của chính bản đó, rồi lưu vào thư mục `yt-dlp-update` cạnh `settings.json`. Mở lại app để dùng. Tab hiện phiên bản đang dùng (✔ = đang dùng bản đã cập nhật). Cách này giống nhau cho bản Windows, macOS và chạy từ mã nguồn.
+YouTube hay đổi nên app tự cập nhật được yt-dlp. Mỗi lần mở, nếu đã khoảng **1 tuần** chưa kiểm tra, app xem trên GitHub có yt-dlp mới không và hỏi trước khi làm gì; nút **Kiểm tra cập nhật yt-dlp** dùng được bất cứ lúc nào. File chính thức được tải từ bản phát hành của yt-dlp, đối chiếu mã SHA-256 của chính bản đó, rồi lưu vào thư mục `yt-dlp-update` cạnh `settings.json`. Mở lại app để dùng. Tab hiện phiên bản đang dùng (✔ = đang dùng bản đã cập nhật). Cách này giống nhau cho bản Windows, macOS và chạy từ mã nguồn.
 
 ## Video giới hạn tuổi và dành riêng cho hội viên
 

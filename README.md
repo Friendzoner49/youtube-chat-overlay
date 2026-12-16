@@ -85,11 +85,17 @@ Paste a link, choose a folder and (optionally) a maximum resolution, then press 
 
 **Download** lets you take only what you need: *Video + audio* (default), *Video only* or *Audio only*. Audio only keeps the original m4a (AAC) track, so editors open it directly and the quality is exactly what YouTube stores. If a video has no m4a, the best other audio is used and the log says so. Files get a `_video` / `_audio` suffix so they never overwrite a video + audio download.
 
+Two more choices fetch everything in one go: *Video + audio (merged) + chat*, and *Separate video + separate audio + chat* (3 files). The live chat is saved next to the video under the same name, and the video and chat are filled in on the Chat overlay tab, ready to export. If the chat can't be downloaded (the video has no chat replay), the video is kept and the log says why.
+
 HDR streams are avoided whenever an SDR version exists; DRM-protected streams are skipped. Age-restricted or members-only videos use the same `cookies.txt` as the chat download.
+
+### Updating the app
+
+The app checks this repository's GitHub Releases for a newer version of itself when it starts (at most once a day); the **Check for updates** button at the top does it any time, and the current version is shown next to it. On Windows (the `.exe` build) it asks first, then downloads `ChatOverlay-windows.zip`, verifies it against the SHA-256 checksum GitHub records for that file, closes, swaps its files and reopens. `settings.json`, `work/`, `fonts/`, `yt-dlp-update/` and `cookies.txt` are kept; if anything goes wrong the old version is put back and the details are in `update.log` next to `ChatOverlay.exe`. Running from a git clone, it offers `git pull`. On macOS it opens the release page.
 
 ### Keeping yt-dlp up to date
 
-YouTube changes often, so the app can update yt-dlp itself. About **once a month** it checks GitHub for a newer yt-dlp when it starts and asks before doing anything; the **Check for yt-dlp update** button does it any time. The official file is downloaded from the yt-dlp release, verified against that release's SHA-256 checksum, and stored in a `yt-dlp-update` folder next to `settings.json`. Restart the app to use it. The tab shows the version in use (✔ = an updated copy is active). This works the same for the Windows build, the macOS app and running from source.
+YouTube changes often, so the app can update yt-dlp itself. About **once a week** it checks GitHub for a newer yt-dlp when it starts and asks before doing anything; the **Check for yt-dlp update** button does it any time. The official file is downloaded from the yt-dlp release, verified against that release's SHA-256 checksum, and stored in a `yt-dlp-update` folder next to `settings.json`. Restart the app to use it. The tab shows the version in use (✔ = an updated copy is active). This works the same for the Windows build, the macOS app and running from source.
 
 ## Age-restricted and members-only videos
 

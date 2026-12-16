@@ -45,6 +45,11 @@ except ImportError:
     sys.exit(1)
 
 APP_TITLE = "YouTube Live Chat → Video Overlay"
+# Số phiên bản phải khớp tag phát hành (vX.Y.Z); GitHub Actions kiểm tra trước khi phát hành.
+# Must match the release tag (vX.Y.Z); GitHub Actions checks it before releasing.
+APP_VERSION = "1.3.0"
+APP_REPO = "Friendzoner49/youtube-chat-overlay"
+APP_RELEASES = f"https://github.com/{APP_REPO}/releases/latest"
 RESAMPLE = getattr(Image, "Resampling", Image).LANCZOS
 # Bản .exe (PyInstaller): settings.json, fonts/, ffmpeg nằm cạnh file .exe chứ không phải trong thư mục giải nén.
 # Frozen .exe (PyInstaller): settings.json, fonts/, ffmpeg live next to the .exe, not in the bundle folder.
@@ -242,10 +247,12 @@ STRINGS = {
     "g_tab_video": ("Tải video", "Download video"),
     "gv_hint": ("Dán link YouTube, bấm Kiểm tra định dạng để xem video đã tải được chưa (livestream vừa xong có thể chưa có), "
                 "rồi bấm Tải video. Có bản Premium thì lấy bản đó rồi đổi sang H.264 (_final.mp4) như VP9; không thì lấy độ phân giải cao nhất, bằng nhau thì ưu tiên "
-                "AV1, rồi VP9 (đổi sang H.264 _final.mp4 cho DaVinci/Premiere), rồi H.264. Chỉ lấy tiếng thì được file m4a gốc, không đổi mã.",
+                "AV1, rồi VP9 (đổi sang H.264 _final.mp4 cho DaVinci/Premiere), rồi H.264. Chỉ lấy tiếng thì được file m4a gốc, không đổi mã. "
+                "Chọn '… + chat' để tải luôn live chat cùng tên, tab Khung chat được điền sẵn.",
                 "Paste a YouTube link, press Check formats to see whether it can be downloaded yet (a just-ended stream may not be), "
                 "then press Download video. A Premium format is taken and converted to H.264 (_final.mp4) like VP9; otherwise the highest resolution, ties going to "
-                "AV1, then VP9 (converted to H.264 _final.mp4 for DaVinci/Premiere), then H.264. Audio only gives the original m4a, not re-encoded."),
+                "AV1, then VP9 (converted to H.264 _final.mp4 for DaVinci/Premiere), then H.264. Audio only gives the original m4a, not re-encoded. "
+                "Pick '… + chat' to also get the live chat under the same name; the Chat overlay tab is filled in."),
     "gv_go": ("▶ Tải video", "▶ Download video"),
     "gv_dir": ("Thư mục lưu video (trống = Downloads)", "Video folder (blank = Downloads)"),
     "gv_maxh": ("Độ phân giải tối đa", "Max resolution"),
@@ -317,6 +324,49 @@ STRINGS = {
                       "▶ Audio only: {a} → original quality, not re-encoded."),
     "vd_audio_noaac": ("  ! Video này không có bản m4a (AAC) – lấy bản tiếng tốt nhất còn lại; phần mềm dựng có thể không đọc được.",
                        "  ! This video has no m4a (AAC) track – using the best other audio; some editors may not read it."),
+    # ---- tải trọn bộ / download everything
+    "va_step": ("── Bước {n}/{k}: {w}", "── Step {n}/{k}: {w}"),
+    "va_w_both": ("tải hình + tiếng", "downloading video + audio"),
+    "va_w_video": ("tải hình", "downloading the video"),
+    "va_w_audio": ("tải tiếng", "downloading the audio"),
+    "va_w_chat": ("tải live chat", "downloading the live chat"),
+    "va_chat_fail": ("  ! Không tải được chat ({e}). Video vẫn được giữ. Video không có chat replay thì không có chat để tải.",
+                     "  ! Could not download the chat ({e}). The video is kept. Videos without a chat replay have no chat."),
+    "va_done": ("XONG trọn bộ ✔", "All done ✔"),
+    "gv_all_done": ("Đã tải xong:\n{s}\n\nFile hình và chat đã được điền sẵn ở tab Khung chat.\n\nMở thư mục chứa file?",
+                    "Downloaded:\n{s}\n\nThe video and chat are filled in on the Chat overlay tab.\n\nOpen the containing folder?"),
+    "gv_all_nochat": ("Đã tải xong hình/tiếng nhưng không tải được chat:\n{e}\n\n{s}\n\nMở thư mục chứa file?",
+                      "Video/audio downloaded but the chat failed:\n{e}\n\n{s}\n\nOpen the containing folder?"),
+    # ---- cập nhật app / app update
+    "g_ver": ("Phiên bản {v}", "Version {v}"),
+    "g_appupd": ("Kiểm tra bản mới", "Check for updates"),
+    "ph_appupd": ("Đang tải bản mới của app", "Downloading the app update"),
+    "au_checking": ("Đang kiểm tra bản mới của app…", "Checking for a newer version of the app…"),
+    "au_new_log": ("Có bản mới của app: {new} (đang dùng {cur}). Bấm 'Kiểm tra bản mới' khi rảnh để cài.",
+                   "A new version of the app is available: {new} (you have {cur}). Press 'Check for updates' when free to install it."),
+    "au_latest": ("App {v} đã là bản mới nhất.", "App {v} is already the latest version."),
+    "au_new": ("Có bản mới của app: {new} (đang dùng {cur}).\n\n{notes}\n\nTải và cài ngay? App sẽ tự đóng, thay file "
+               "rồi mở lại. Cài đặt, cookies và thư mục làm việc được giữ nguyên.",
+               "A new version of the app is available: {new} (you have {cur}).\n\n{notes}\n\nDownload and install now? The "
+               "app will close, replace its files and reopen. Settings, cookies and the work folder are kept."),
+    "au_new_git": ("Có bản mới của app: {new} (đang dùng {cur}).\n\n{notes}\n\nChạy 'git pull' để lấy bản mới ngay?",
+                   "A new version of the app is available: {new} (you have {cur}).\n\n{notes}\n\nRun 'git pull' to get it now?"),
+    "au_new_page": ("Có bản mới của app: {new} (đang dùng {cur}).\n\n{notes}\n\nMở trang tải bản mới?",
+                    "A new version of the app is available: {new} (you have {cur}).\n\n{notes}\n\nOpen the download page?"),
+    "au_getting": ("Đang tải bản {v} ({mb:.0f} MB)…", "Downloading version {v} ({mb:.0f} MB)…"),
+    "au_ready": ("Đã tải và kiểm tra xong bản {v}. App sẽ đóng để cài rồi tự mở lại.",
+                 "Version {v} downloaded and verified. The app will close to install it, then reopen."),
+    "au_bad": ("File cập nhật tải về bị hỏng hoặc không khớp mã kiểm tra.", "The downloaded update is damaged or does not match its checksum."),
+    "au_nosum": ("Bản phát hành này không có mã kiểm tra SHA-256 nên app không tự cài. Hãy tải tay ở trang Releases.",
+                 "This release has no SHA-256 checksum, so the app won't install it by itself. Download it by hand from Releases."),
+    "au_noasset": ("Bản phát hành mới chưa có file {f}. Hãy xem trang Releases.", "The new release has no {f} file yet. See the Releases page."),
+    "au_fail": ("Không kiểm tra/cập nhật được app: {e}\nKiểm tra mạng/VPN rồi thử lại.",
+                "Could not check/update the app: {e}\nCheck your network/VPN and try again."),
+    "au_git_fail": ("git pull không chạy được: {e}", "git pull failed: {e}"),
+    "au_git_done": ("Đã lấy bản mới bằng git. Đóng và mở lại app để dùng.", "Updated with git. Close and reopen the app to use it."),
+    "au_done_ok": ("✔ Đã cập nhật app lên {v}.", "✔ The app was updated to {v}."),
+    "au_done_fail": ("  ! Cập nhật lên {v} chưa thành công, app vẫn là {cur}. Xem file update.log cạnh ChatOverlay.exe.",
+                     "  ! The update to {v} did not complete; the app is still {cur}. See update.log next to ChatOverlay.exe."),
     "yu_checking": ("Đang kiểm tra bản yt-dlp mới…", "Checking for a newer yt-dlp…"),
     "yu_new": ("Có yt-dlp mới: {new} (đang dùng {cur}).\nYouTube hay thay đổi nên bản mới giúp tải ổn định hơn.\n\nCập nhật bây giờ?",
                "A newer yt-dlp is available: {new} (you have {cur}).\nYouTube changes often, so a newer one keeps downloads working.\n\nUpdate now?"),
@@ -2102,11 +2152,11 @@ def _download_chat_cli(exe, url, tmpl, out_dir, log, progress, cancel, ycache, c
 
 # ----------------------------------------------------------------------------- yt-dlp update
 # Bản yt-dlp trong app/.exe đứng yên, nhưng YouTube đổi liên tục. App tải file yt-dlp (zipapp) chính thức từ GitHub vào
-# thư mục cạnh settings.json; lần mở sau nạp nó thay cho bản đóng gói. Tự kiểm tra mỗi 30 ngày + nút bấm tay.
+# thư mục cạnh settings.json; lần mở sau nạp nó thay cho bản đóng gói. Tự kiểm tra mỗi 7 ngày + nút bấm tay.
 # The bundled yt-dlp is frozen but YouTube keeps changing. The app downloads the official yt-dlp zipapp from GitHub into a
-# folder next to settings.json and uses it instead of the bundled one on next launch. Auto-check every 30 days + a button.
+# folder next to settings.json and uses it instead of the bundled one on next launch. Auto-check every 7 days + a button.
 YTDLP_REPO = "yt-dlp/yt-dlp"
-UPDATE_DAYS = 30
+UPDATE_DAYS = 7
 
 
 def ytdlp_update_dir():
@@ -2211,6 +2261,217 @@ def ytdlp_download_update(tag):
             except OSError:
                 pass     # đang được nạp -> xoá lần sau / still in use -> next time
     return new
+
+
+# ----------------------------------------------------------------------------- app update
+# App tự kiểm tra bản phát hành mới của chính nó trên GitHub (mỗi ngày tối đa 1 lần + nút bấm tay).
+# Bản .exe Windows: tải ChatOverlay-windows.zip, đối chiếu SHA-256 do GitHub ghi cho file đó, giải nén vào
+# thư mục _update cạnh app, rồi một script PowerShell nhỏ chờ app đóng, thay file (giữ settings.json, work/,
+# fonts/, yt-dlp-update/, cookies…), mở lại app. Hỏng giữa chừng thì trả lại bản cũ.
+# Chạy từ mã nguồn (có .git): git pull --ff-only. Còn lại (macOS…): mở trang tải bản mới.
+# The app checks GitHub for a newer release of itself (at most once a day + a button).
+# Windows .exe: downloads ChatOverlay-windows.zip, checks the SHA-256 GitHub records for that file, unpacks it into
+# an _update folder next to the app, then a small PowerShell script waits for the app to close, swaps the files
+# (keeping settings.json, work/, fonts/, yt-dlp-update/, cookies…) and restarts it; on failure the old build is put back.
+# Source run with .git: git pull --ff-only. Otherwise (macOS…): open the release page.
+APP_CHECK_HOURS = 20
+APP_ASSET = "ChatOverlay-windows.zip" if os.name == "nt" else ("ChatOverlay-macos.zip" if sys.platform == "darwin" else "")
+
+
+def app_update_dir():
+    return os.path.join(SCRIPT_DIR, "_update")
+
+
+def app_latest_release():
+    """Bản phát hành mới nhất trên GitHub: {tag, url, page, notes, size, sha256} (url/sha256 rỗng nếu thiếu file).
+    Latest GitHub release: {tag, url, page, notes, size, sha256} (url/sha256 empty when the asset is missing)."""
+    data = json.loads(_http_get(f"https://api.github.com/repos/{APP_REPO}/releases/latest").decode("utf-8"))
+    rel = {"tag": str(data.get("tag_name") or ""), "page": str(data.get("html_url") or APP_RELEASES),
+           "notes": str(data.get("body") or ""), "url": "", "size": 0, "sha256": ""}
+    for a in data.get("assets") or []:
+        if APP_ASSET and a.get("name") == APP_ASSET:
+            rel["url"] = str(a.get("browser_download_url") or "")
+            rel["size"] = int(a.get("size") or 0)
+            dg = str(a.get("digest") or "")
+            if dg.lower().startswith("sha256:"):
+                rel["sha256"] = dg.split(":", 1)[1].strip().lower()
+    return rel
+
+
+def app_is_newer(tag):
+    # CHAT_OVERLAY_PRETEND_VERSION=0.0.0: giả làm bản cũ để thử bộ cập nhật / pretend to be old, to test the updater
+    cur = os.environ.get("CHAT_OVERLAY_PRETEND_VERSION") or APP_VERSION
+    return bool(tag) and _vkey(tag) > _vkey(cur)
+
+
+def app_update_mode():
+    """'install' (tự thay file .exe Windows) | 'git' (git pull) | 'page' (mở trang tải). / How this copy updates."""
+    if FROZEN and os.name == "nt":
+        return "install" if _dir_writable(SCRIPT_DIR) else "page"
+    if not FROZEN and os.path.isdir(os.path.join(SCRIPT_DIR, ".git")) and find_tool("git"):
+        return "git"
+    return "page"
+
+
+def _release_notes(notes, limit=600):
+    """Ghi chú phát hành rút gọn cho hộp thoại. / Shortened release notes for the dialog."""
+    lines = [re.sub(r"[*_`#>]+", "", l).strip() for l in notes.splitlines()]
+    text = "\n".join(l for l in lines if l and not l.lower().startswith(("full changelog", "**full changelog")))
+    return text[:limit] + ("…" if len(text) > limit else "")
+
+
+def _safe_extract(zpath, dest):
+    """Giải nén, chặn đường dẫn thoát ra ngoài thư mục đích. / Unzip, refusing paths that escape dest."""
+    import zipfile
+    root = os.path.abspath(dest)
+    with zipfile.ZipFile(zpath) as z:
+        for n in z.namelist():
+            target = os.path.abspath(os.path.join(root, n))
+            if not (target == root or target.startswith(root + os.sep)):
+                raise RuntimeError(T("au_bad"))
+        z.extractall(root)
+
+
+def _find_build_root(folder, exe="ChatOverlay.exe"):
+    """Thư mục chứa ChatOverlay.exe trong bản giải nén (zip có thể có sẵn thư mục ChatOverlay\\ ở trong)."""
+    for cur, dirs, files in os.walk(folder):
+        if exe in files and os.path.isdir(os.path.join(cur, "_internal")):
+            return cur
+        if cur.count(os.sep) - folder.count(os.sep) >= 2:
+            dirs[:] = []
+    return ""
+
+
+def app_download_update(rel, progress=None, cancel=None, log=print):
+    """Tải + kiểm tra + giải nén bản mới vào _update\\new. Trả về thư mục chứa ChatOverlay.exe mới.
+    Download + verify + unpack the new build into _update\\new. Returns the folder holding the new ChatOverlay.exe."""
+    import hashlib
+    if not rel.get("url"):
+        raise RuntimeError(T("au_noasset", f=APP_ASSET or "?"))
+    if not rel.get("sha256"):                    # không có mã kiểm tra thì không tự cài / no checksum -> no auto-install
+        raise RuntimeError(T("au_nosum"))
+    d = app_update_dir()
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d, exist_ok=True)
+    zpath = os.path.join(d, APP_ASSET)
+    h = hashlib.sha256()
+    got, total = 0, float(rel.get("size") or 0)
+    req = urllib.request.Request(rel["url"], headers={"User-Agent": "ChatOverlay"})
+    log(T("au_getting", v=rel["tag"], mb=total / 1e6))
+    with urllib.request.urlopen(req, timeout=60) as r, open(zpath, "wb") as f:
+        total = float(r.headers.get("Content-Length") or total or 0)
+        last = 0.0
+        while True:
+            if cancel is not None and cancel.is_set():
+                raise Cancelled()
+            chunk = r.read(1 << 20)
+            if not chunk:
+                break
+            f.write(chunk)
+            h.update(chunk)
+            got += len(chunk)
+            now = time.time()
+            if progress and total and now - last > 0.2:
+                last = now
+                progress("appupd", min(1.0, got / total))
+    if h.hexdigest() != rel["sha256"]:
+        raise RuntimeError(T("au_bad"))
+    new = os.path.join(d, "new")
+    _safe_extract(zpath, new)
+    os.remove(zpath)
+    root = _find_build_root(new)
+    if not root:
+        raise RuntimeError(T("au_bad"))
+    log(T("au_ready", v=rel["tag"]))
+    return root
+
+
+# Script PowerShell chạy sau khi app đóng. Đường dẫn truyền qua tham số (không ghép chuỗi) nên tên thư mục tiếng Việt
+# hay có dấu cách vẫn đúng. Mỗi mục của bản mới: chuyển mục cũ vào _update\backup, đưa mục mới vào; lỗi thì trả lại.
+# PowerShell script run after the app closes. Paths come in as parameters (no string splicing), so Vietnamese or spaced
+# folder names are safe. For each item of the new build: move the old one to _update\backup, move the new one in;
+# on any error, put everything back.
+_UPDATER_PS1 = r"""param([int]$ProcId, [string]$Src, [string]$Dst, [string]$Backup, [string]$Log, [string]$Exe)
+$ErrorActionPreference = 'Stop'
+function Say($m) { Add-Content -LiteralPath $Log -Value ("[{0:HH:mm:ss}] {1}" -f (Get-Date), $m) -Encoding UTF8 }
+function Retry([scriptblock]$Act) {
+    for ($i = 1; $i -le 40; $i++) {
+        try { & $Act; return } catch { if ($i -eq 40) { throw }; Start-Sleep -Milliseconds 500 }
+    }
+}
+Say "start: $Src -> $Dst"
+try { Wait-Process -Id $ProcId -Timeout 120 -ErrorAction SilentlyContinue } catch {}
+# Bản app khác còn chạy từ cùng thư mục (vd. cầu nối tiện ích Chrome) giữ khoá file -> đóng lại.
+# Other copies still running from this folder (e.g. the Chrome extension bridge) lock files -> stop them.
+try {
+    $dstFull = (Resolve-Path -LiteralPath $Dst).Path.TrimEnd('\') + '\'
+    foreach ($p in @(Get-Process -ErrorAction SilentlyContinue)) {
+        $path = $null
+        try { $path = $p.Path } catch {}
+        if ($path -and $path.StartsWith($dstFull, [StringComparison]::OrdinalIgnoreCase)) {
+            Say "stopping $($p.Id) $path"
+            try { Stop-Process -Id $p.Id -Force } catch {}
+        }
+    }
+} catch { Say "process scan: $_" }
+Start-Sleep -Milliseconds 700
+$keep = @('settings.json', 'desktop.ini', '_update')
+$moved = @(); $placed = @(); $lost = $false
+New-Item -ItemType Directory -Force -Path $Backup | Out-Null
+try {
+    foreach ($item in Get-ChildItem -LiteralPath $Src -Force) {
+        if ($keep -contains $item.Name) { continue }
+        $target = Join-Path $Dst $item.Name
+        if (Test-Path -LiteralPath $target) {
+            $bk = Join-Path $Backup $item.Name
+            Retry { Move-Item -LiteralPath $target -Destination $bk -Force }
+            $moved += $item.Name
+        }
+        Retry { Move-Item -LiteralPath $item.FullName -Destination $target -Force }
+        $placed += $item.Name
+        Say "replaced $($item.Name)"
+    }
+    Say "OK"
+    Remove-Item -LiteralPath $Backup -Recurse -Force -ErrorAction SilentlyContinue
+} catch {
+    Say "ERROR: $_ -> restoring the old version"
+    foreach ($n in $placed) { try { Remove-Item -LiteralPath (Join-Path $Dst $n) -Recurse -Force } catch { Say "cleanup $n : $_" } }
+    foreach ($n in $moved) {
+        try { Retry { Move-Item -LiteralPath (Join-Path $Backup $n) -Destination (Join-Path $Dst $n) -Force } }
+        catch { $lost = $true; Say "restore $n FAILED (copy it back by hand from $Backup): $_" }
+    }
+}
+# Dọn _update, trừ khi còn bản cũ chưa trả lại được. / Clean _update unless an old file could not be put back.
+if (-not $lost) { try { Remove-Item -LiteralPath (Split-Path -Parent $Backup) -Recurse -Force -ErrorAction SilentlyContinue } catch {} }
+Start-Process -FilePath $Exe -WorkingDirectory $Dst
+"""
+
+
+def app_launch_updater(new_root):
+    """Ghi script cập nhật và chạy nó ở chế độ ẩn; app phải tự đóng ngay sau đó.
+    Write the updater script and start it hidden; the app must quit right after."""
+    d = app_update_dir()
+    ps1 = os.path.join(d, "update.ps1")
+    with open(ps1, "w", encoding="utf-8-sig", newline="\r\n") as f:     # BOM: PowerShell 5 đọc đúng UTF-8
+        f.write(_UPDATER_PS1)
+    exe = sys.executable
+    args = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", ps1,
+            "-ProcId", str(os.getpid()), "-Src", new_root, "-Dst", SCRIPT_DIR,
+            "-Backup", os.path.join(d, "backup"), "-Log", os.path.join(SCRIPT_DIR, "update.log"), "-Exe", exe]
+    flags = 0x08000000 | 0x00000200          # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+    subprocess.Popen(args, creationflags=flags, close_fds=True, cwd=d)
+
+
+def app_git_pull(log=print):
+    """Chạy từ mã nguồn: git pull --ff-only. / Source run: git pull --ff-only."""
+    git = find_tool("git")
+    p = subprocess.run([git, "-C", SCRIPT_DIR, "pull", "--ff-only"], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", **_popen_kw())
+    out = (p.stdout + p.stderr).strip()
+    if out:
+        log(out)
+    if p.returncode != 0:
+        raise RuntimeError(T("au_git_fail", e=out[-400:]))
 
 
 # ----------------------------------------------------------------------------- video download
@@ -2751,6 +3012,44 @@ def download_video(url, out_dir, max_h=0, delete_src=False, log=print, progress=
         except OSError:
             pass
     return final
+
+
+def download_everything(url, out_dir, max_h=0, delete_src=False, log=print, progress=None, cancel=None, work_dir="",
+                        kind="all", cookie_dirs=()):
+    """Tải trọn bộ cho 1 link: hình + tiếng + live chat, vào cùng thư mục, cùng tên (khớp ngay ở tab Khung chat).
+    kind='all': hình + tiếng ghép thành 1 file, kèm chat. kind='all_sep': hình riêng, tiếng riêng (m4a gốc), kèm chat.
+    Chat hỏng (video không có chat replay…) thì vẫn giữ video, chỉ báo trong log.
+    Download everything for one link: video + audio + live chat, same folder, same name (pairs up in the Chat overlay tab).
+    kind='all': video+audio merged + chat. kind='all_sep': separate video file, separate audio (original m4a), + chat.
+    A chat failure (no chat replay…) keeps the video and is only reported in the log.
+    Trả về / returns {"video": path, "audio": path, "chat": path, "chat_err": str}."""
+    res = {"video": "", "audio": "", "chat": "", "chat_err": ""}
+    common = dict(log=log, progress=progress, cancel=cancel, work_dir=work_dir, cookie_dirs=cookie_dirs)
+    if kind == "all_sep":
+        log(T("va_step", n=1, k=3, w=T("va_w_video")))
+        res["video"] = download_video(url, out_dir, max_h, delete_src, kind="video", **common)
+        log(T("va_step", n=2, k=3, w=T("va_w_audio")))
+        res["audio"] = download_video(url, out_dir, max_h, delete_src, kind="audio", **common)
+        n = 3
+    else:
+        log(T("va_step", n=1, k=2, w=T("va_w_both")))
+        res["video"] = download_video(url, out_dir, max_h, delete_src, kind="both", **common)
+        n = 2
+    log(T("va_step", n=n, k=n, w=T("va_w_chat")))
+    if progress:
+        progress("chat", 0)
+    try:
+        res["chat"] = download_chat(url, out_dir, **common)
+    except Cancelled:
+        raise
+    except Exception as e:
+        res["chat_err"] = _short_err(e)[:300]
+        log(T("va_chat_fail", e=res["chat_err"]))
+    log(T("va_done"))
+    for key in ("video", "audio", "chat"):
+        if res[key]:
+            log(f"   • {res[key]}")
+    return res
 
 
 def convert_to_final(ffmpeg, src, dst, duration, log=print, progress=None, cancel=None):
@@ -3390,7 +3689,9 @@ MAXH_OPTS = [("0", "Cao nhất có thể", "Highest available"), ("2160", "2160p
              ("480", "480p", "480p")]
 VKIND_OPTS = [("both", "Hình + tiếng (ghép lại)", "Video + audio (merged)"),
               ("video", "Chỉ hình", "Video only"),
-              ("audio", "Chỉ tiếng (m4a gốc, không đổi mã)", "Audio only (original m4a, not re-encoded)")]
+              ("audio", "Chỉ tiếng (m4a gốc, không đổi mã)", "Audio only (original m4a, not re-encoded)"),
+              ("all", "Hình + tiếng (ghép lại) + chat", "Video + audio (merged) + chat"),
+              ("all_sep", "Hình riêng + tiếng riêng + chat (3 file)", "Separate video + separate audio + chat (3 files)")]
 OPT_LISTS = {"fmt": FMT_OPTS, "style": STYLE_OPTS, "position": POS_OPTS, "encoder": ENC_OPTS, "maxh": MAXH_OPTS,
              "vkind": VKIND_OPTS}
 # (key, Tiếng Việt, English, mặc định/default, lưu lại giữa các lần mở/persist)
@@ -3568,6 +3869,8 @@ def launch_gui():
     win_fixed = [False]
     ytver = SV("")
     yt_checked = [float(st.get("ytdlp_checked", 0) or 0)]
+    app_checked = [float(st.get("app_checked", 0) or 0)]
+    app_pending = [str(st.get("app_pending", "") or "")]     # bản đang chờ cài sau khi đóng app / update being installed
     nums = {k: SV(str(st.get(k, d)) if keep else d) for k, _, _, d, keep in NUM_FIELDS}
     codes = {}
     for key, default in (("fmt", "prores"), ("style", "text"), ("position", "bottom-left"), ("encoder", "auto"),
@@ -3587,7 +3890,8 @@ def launch_gui():
              "avatars": v_av.get(),
              "box_only": v_canvas.get(), "share_frames": v_share.get(), "preview_at": v_prev.get(),
              "cookie_browser": v_browser.get(), "video_dir": paths["viddir"].get().strip(),
-             "video_del_src": v_delsrc.get(), "ytdlp_checked": yt_checked[0]}
+             "video_del_src": v_delsrc.get(), "ytdlp_checked": yt_checked[0], "app_checked": app_checked[0],
+             "app_pending": app_pending[0]}
         d.update(codes)
         for k, _, _, _, keep in NUM_FIELDS:
             if keep:
@@ -3648,6 +3952,9 @@ def launch_gui():
         cb.pack(side="right")
         ttk.Label(top, text="Ngôn ngữ / Language").pack(side="right", padx=6)
         W["lang"] = cb
+        ttk.Label(top, text=T("g_ver", v=APP_VERSION)).pack(side="left")
+        b_app = ttk.Button(top, text=T("g_appupd"), command=lambda: start_app_check(True))
+        b_app.pack(side="left", padx=6)
 
         def on_lang(_e=None):
             new = {v: k for k, v in LANG_NAMES.items()}[lang_var.get()]
@@ -3777,7 +4084,7 @@ def launch_gui():
         ttk.Label(vfrm, textvariable=ytver).grid(row=vr, column=0, columnspan=2, sticky="w", **P)
         ttk.Button(vfrm, text=T("gv_upd"), command=lambda: start_ytdlp_check(True)).grid(
             row=vr, column=2, sticky="ew", **P)
-        W["actions"] = [b_dl, b_prev, b_run, b_vchk, b_vdl]
+        W["actions"] = [b_dl, b_prev, b_run, b_vchk, b_vdl, b_app]
         W["cancels"] = [b_cancel, b_vcancel]
 
         if not status.get() or not busy[0]:
@@ -3924,9 +4231,14 @@ def launch_gui():
 
         def work():
             try:
-                p = download_video(url, out_dir, max_h, del_src, log=lambda s: q.put(("log", s)),
-                                   progress=lambda ph, f: q.put(("prog", ph, f)), cancel=cancel_ev, work_dir=work_dir,
-                                   kind=kind, list_only=check, cookie_dirs=ck_dirs)
+                common = dict(log=lambda s: q.put(("log", s)), progress=lambda ph, f: q.put(("prog", ph, f)),
+                              cancel=cancel_ev, work_dir=work_dir, cookie_dirs=ck_dirs)
+                if kind in ("all", "all_sep") and not check:      # hình + tiếng + chat / video + audio + chat
+                    res = download_everything(url, out_dir, max_h, del_src, kind=kind, **common)
+                    q.put(("all_ready", res))
+                    return
+                k = {"all": "both", "all_sep": "video"}.get(kind, kind)   # Kiểm tra định dạng: xét phần hình / check the video part
+                p = download_video(url, out_dir, max_h, del_src, kind=k, list_only=check, **common)
                 q.put(("formats_ready" if check else "video_ready", p))
             except Cancelled:
                 q.put(("cancel",))
@@ -3957,6 +4269,45 @@ def launch_gui():
                 q.put(("ytdlp_done", tag))
             except Exception as e:
                 q.put(("ytdlp_err", str(e), True))
+        threading.Thread(target=work, daemon=True).start()
+
+    def start_app_check(manual):
+        """Kiểm tra bản mới của app trên GitHub. / Check GitHub for a newer app version."""
+        if manual:
+            add_log(T("au_checking"))
+
+        def work():
+            try:
+                q.put(("app_info", app_latest_release(), manual))
+            except Exception as e:
+                q.put(("app_err", str(e), manual))
+        threading.Thread(target=work, daemon=True).start()
+
+    def start_app_update(rel):
+        mode = app_update_mode()
+        if mode == "page":
+            open_path(rel.get("page") or APP_RELEASES)
+            return
+        begin()
+        log_lines.clear()
+        W["txt"].delete("1.0", "end")
+        W["pb"].config(mode="indeterminate")
+        W["pb"].start(15)
+
+        def work():
+            try:
+                if mode == "git":
+                    app_git_pull(log=lambda s: q.put(("log", s)))
+                    q.put(("app_git_done",))
+                    return
+                root_dir = app_download_update(rel, progress=lambda ph, f: q.put(("prog", ph, f)), cancel=cancel_ev,
+                                               log=lambda s: q.put(("log", s)))
+                q.put(("app_staged", root_dir, rel["tag"]))
+            except Cancelled:
+                q.put(("cancel",))
+            except Exception as e:
+                q.put(("log", traceback.format_exc()))
+                q.put(("app_err", str(e), True))
         threading.Thread(target=work, daemon=True).start()
 
     def start_export_cookies():
@@ -4012,6 +4363,9 @@ def launch_gui():
                     tbar.set(-1 if ph == "chat" else f)
                     if ph == "chat":
                         status.set(T("ph_chat", mb=f / 1e6))
+                        if str(W["pb"].cget("mode")) != "indeterminate":   # chat không biết tổng dung lượng / unknown total
+                            W["pb"].config(mode="indeterminate")
+                            W["pb"].start(15)
                     elif f < 0:                  # không biết % (đọc danh sách, ghép) / unknown % (listing, merging)
                         status.set(T("ph_" + ph) + "…")
                         if str(W["pb"].cget("mode")) != "indeterminate":
@@ -4044,6 +4398,66 @@ def launch_gui():
                     add_log(T("yu_fail", e=it[1][:300]))
                     if it[2]:
                         messagebox.showerror(APP_TITLE, T("yu_fail", e=it[1][:300]))
+                elif kind == "app_info":
+                    rel, manual = it[1], it[2]
+                    app_checked[0] = time.time()
+                    save()
+                    if app_is_newer(rel["tag"]):
+                        mode = app_update_mode()
+                        key = {"install": "au_new", "git": "au_new_git"}.get(mode, "au_new_page")
+                        if mode == "install" and not rel.get("sha256"):
+                            key = "au_new_page"
+                        notes = _release_notes(rel.get("notes", "")) or rel.get("page", "")
+                        if busy[0]:                # đang bận: không hỏi, lần mở sau hỏi lại / busy: ask next time
+                            add_log(T("au_new_log", new=rel["tag"], cur=APP_VERSION))
+                            app_checked[0] = 0
+                            save()
+                        elif messagebox.askyesno(APP_TITLE, T(key, new=rel["tag"], cur=APP_VERSION, notes=notes)):
+                            if key == "au_new_page":
+                                open_path(rel.get("page") or APP_RELEASES)
+                            else:
+                                start_app_update(rel)
+                    elif manual:
+                        add_log(T("au_latest", v=APP_VERSION))
+                        messagebox.showinfo(APP_TITLE, T("au_latest", v=APP_VERSION))
+                elif kind == "app_err":
+                    add_log(T("au_fail", e=it[1][:300]))
+                    if it[2]:
+                        finish()
+                        status.set(T("g_err"))
+                        messagebox.showerror(APP_TITLE, T("au_fail", e=it[1][:300]))
+                elif kind == "app_git_done":
+                    finish()
+                    add_log(T("au_git_done"))
+                    messagebox.showinfo(APP_TITLE, T("au_git_done"))
+                elif kind == "app_staged":
+                    finish()
+                    W["pb"]["value"] = 1000
+                    try:
+                        app_launch_updater(it[1])
+                    except Exception as e:
+                        add_log(traceback.format_exc())
+                        messagebox.showerror(APP_TITLE, T("au_fail", e=str(e)[:300]))
+                    else:
+                        app_pending[0] = it[2]
+                        messagebox.showinfo(APP_TITLE, T("au_ready", v=it[2]))
+                        on_close()
+                        return
+                elif kind == "all_ready":
+                    finish()
+                    W["pb"]["value"] = 1000
+                    res = it[1]
+                    files = [res[k] for k in ("video", "audio", "chat") if res.get(k)]
+                    if res.get("video") and res.get("chat"):     # điền sẵn tab Khung chat / pre-fill the Chat overlay tab
+                        paths["video"].set(res["video"])
+                        paths["chat"].set(res["chat"])
+                    first = files[0] if files else ""
+                    status.set(T("gv_done", p=os.path.basename(first)))
+                    lst = "\n".join("• " + os.path.basename(f) for f in files)
+                    msg = (T("gv_all_nochat", e=res["chat_err"], s=lst) if res.get("chat_err")
+                           else T("gv_all_done", s=lst))
+                    if first and messagebox.askyesno(APP_TITLE, msg):
+                        open_path(os.path.dirname(os.path.abspath(first)))
                 elif kind == "formats_ready":
                     finish()
                     status.set(it[1])
@@ -4100,7 +4514,17 @@ def launch_gui():
     root.protocol("WM_DELETE_WINDOW", on_close)
     build()
     poll()
-    start_ytdlp_check(False)       # luôn đọc số phiên bản; chỉ hỏi cập nhật nếu đã quá 30 ngày / always read the version; ask only after 30 days
+    if app_pending[0]:             # vừa cài bản mới? / did an update just run?
+        if _vkey(app_pending[0]) <= _vkey(APP_VERSION):
+            add_log(T("au_done_ok", v=APP_VERSION))
+            status.set(T("au_done_ok", v=APP_VERSION))
+        else:
+            add_log(T("au_done_fail", v=app_pending[0], cur=APP_VERSION))
+        app_pending[0] = ""
+        save()
+    if time.time() - app_checked[0] > APP_CHECK_HOURS * 3600:
+        start_app_check(False)     # tự kiểm tra bản mới của app (tối đa 1 lần/ngày) / auto app check, at most daily
+    start_ytdlp_check(False)       # luôn đọc số phiên bản; chỉ hỏi cập nhật nếu đã quá 7 ngày / always read the version; ask only after 7 days
     root.mainloop()
 
 
@@ -4114,6 +4538,20 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not argv or argv == ["--gui"]:
         launch_gui()
+        return
+    if argv == ["--version"]:
+        print(APP_VERSION)
+        return
+    if argv == ["--check-update"]:           # dòng lệnh: chỉ báo, không tự cài / CLI: report only, never installs
+        try:
+            rel = app_latest_release()
+        except Exception as e:
+            print(T("au_fail", e=e))
+            sys.exit(1)
+        if app_is_newer(rel["tag"]):
+            print(f"{APP_VERSION} -> {rel['tag']}  {rel['page']}")
+        else:
+            print(T("au_latest", v=APP_VERSION))
         return
     st = load_settings()
     set_lang(st.get("lang") or detect_lang())
