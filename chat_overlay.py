@@ -2402,7 +2402,7 @@ def app_download_update(rel, progress=None, cancel=None, log=print):
     zpath = os.path.join(d, APP_ASSET)
     log(T("au_getting", v=rel["tag"], mb=float(rel.get("size") or 0) / 1e6))
     h = _app_fetch(rel["url"], zpath, float(rel.get("size") or 0), progress, cancel, log)
-    if h.hexdigest() != rel["sha256"]:
+    if h != rel["sha256"]:
         raise RuntimeError(T("au_bad"))
     new = os.path.join(d, "new")
     _safe_extract(zpath, new)
