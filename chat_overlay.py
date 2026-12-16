@@ -21,6 +21,7 @@ import argparse
 import bisect
 import colorsys
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -354,6 +355,7 @@ STRINGS = {
     "au_new_page": ("Có bản mới của app: {new} (đang dùng {cur}).\n\n{notes}\n\nMở trang tải bản mới?",
                     "A new version of the app is available: {new} (you have {cur}).\n\n{notes}\n\nOpen the download page?"),
     "au_getting": ("Đang tải bản {v} ({mb:.0f} MB)…", "Downloading version {v} ({mb:.0f} MB)…"),
+    "au_retry": ("Mạng bị ngắt, đang thử lại (lần {n}): {e}", "Connection lost, retrying ({n}): {e}"),
     "au_ready": ("Đã tải và kiểm tra xong bản {v}. App sẽ đóng để cài rồi tự mở lại.",
                  "Version {v} downloaded and verified. The app will close to install it, then reopen."),
     "au_bad": ("File cập nhật tải về bị hỏng hoặc không khớp mã kiểm tra.", "The downloaded update is damaged or does not match its checksum."),
@@ -2342,6 +2344,50 @@ def _find_build_root(folder, exe="ChatOverlay.exe"):
     return ""
 
 
+def _app_fetch(url, dst, size=0, progress=None, cancel=None, log=print, tries=6):
+    """Tải file lớn, rớt mạng thì thử lại và tải tiếp chỗ dở (Range). Trả về sha256 của file.
+    Download a large file, retrying and resuming (Range) when the network drops. Returns its sha256."""
+    h, got, total, fails, last = hashlib.sha256(), 0, float(size), 0, 0.0
+    with open(dst, "wb") as f:
+        while True:
+            before = got
+            try:
+                headers = {"User-Agent": "ChatOverlay"}
+                if got:
+                    headers["Range"] = f"bytes={got}-"
+                with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as r:
+                    if got and r.status != 206:      # server không cho tải tiếp -> tải lại từ đầu / no resume: restart
+                        h, got, before = hashlib.sha256(), 0, 0
+                        f.seek(0)
+                        f.truncate()
+                    total = got + float(r.headers.get("Content-Length") or max(total - got, 0))
+                    while True:
+                        if cancel is not None and cancel.is_set():
+                            raise Cancelled()
+                        chunk = r.read(1 << 18)
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        h.update(chunk)
+                        got += len(chunk)
+                        now = time.time()
+                        if progress and total and now - last > 0.2:
+                            last = now
+                            progress("appupd", min(1.0, got / total))
+                if total and got < total:            # đứt giữa chừng mà không báo lỗi / silently cut off
+                    raise ConnectionError(f"{got}/{total:.0f} bytes")
+                return h.hexdigest()
+            except (OSError, http.client.HTTPException) as e:
+                fails = 1 if got > before else fails + 1      # còn tiến được thì đếm lại / progress resets the count
+                if fails >= tries:
+                    raise
+                log(T("au_retry", n=fails, e=str(e)[:120]))
+                if cancel is None:
+                    time.sleep(3 * fails)
+                elif cancel.wait(3 * fails):
+                    raise Cancelled()
+
+
 def app_download_update(rel, progress=None, cancel=None, log=print):
     """Tải + kiểm tra + giải nén bản mới vào _update\\new. Trả về thư mục chứa ChatOverlay.exe mới.
     Download + verify + unpack the new build into _update\\new. Returns the folder holding the new ChatOverlay.exe."""
@@ -2354,26 +2400,8 @@ def app_download_update(rel, progress=None, cancel=None, log=print):
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d, exist_ok=True)
     zpath = os.path.join(d, APP_ASSET)
-    h = hashlib.sha256()
-    got, total = 0, float(rel.get("size") or 0)
-    req = urllib.request.Request(rel["url"], headers={"User-Agent": "ChatOverlay"})
-    log(T("au_getting", v=rel["tag"], mb=total / 1e6))
-    with urllib.request.urlopen(req, timeout=60) as r, open(zpath, "wb") as f:
-        total = float(r.headers.get("Content-Length") or total or 0)
-        last = 0.0
-        while True:
-            if cancel is not None and cancel.is_set():
-                raise Cancelled()
-            chunk = r.read(1 << 20)
-            if not chunk:
-                break
-            f.write(chunk)
-            h.update(chunk)
-            got += len(chunk)
-            now = time.time()
-            if progress and total and now - last > 0.2:
-                last = now
-                progress("appupd", min(1.0, got / total))
+    log(T("au_getting", v=rel["tag"], mb=float(rel.get("size") or 0) / 1e6))
+    h = _app_fetch(rel["url"], zpath, float(rel.get("size") or 0), progress, cancel, log)
     if h.hexdigest() != rel["sha256"]:
         raise RuntimeError(T("au_bad"))
     new = os.path.join(d, "new")
