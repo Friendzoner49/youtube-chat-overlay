@@ -16,6 +16,10 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Tiếng Việt</b></p>
 
+> **Repo này có hai app.**
+> - **ChatOverlay** (trang này): biến live chat replay thành video nền trong suốt, và tải video YouTube.
+> - **[PewPew Tracker](pewpew-tracker/README.md)**: app Windows theo dõi tiến độ cắt talkshow từ các buổi live của PewPew, có lịch đăng và trang web cho người tải hộ. Bấm **Mở trong ChatOverlay** trên trang đó là link được dán sẵn vào tab Tải video của ChatOverlay. Xem [phần PewPew Tracker](#pewpew-tracker) bên dưới.
+
 <p align="center"><img src="docs/styles.png" alt="Ba giao diện chat: chỉ chữ, bong bóng, khung nền"></p>
 
 ## Tải về
@@ -26,6 +30,7 @@ Không cần cài Python. Giải nén rồi chạy.
 |---|---|---|---|
 | **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~90 MB | **Giải nén cả thư mục**, rồi chạy `ChatOverlay.exe`. Đã kèm sẵn FFmpeg |
 | **macOS** (Apple Silicon) | [**ChatOverlay-macos.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Cần FFmpeg (`brew install ffmpeg`). Chưa ký: xem [lần đầu mở trên macOS](#lần-đầu-mở-trên-macos) |
+| **PewPew Tracker** (Windows 10 / 11) | [**PewPewTracker-windows-x64.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true) | ~25 MB | Bản phát hành có thẻ `tracker-v…`. Xem [PewPew Tracker](#pewpew-tracker) |
 
 Mọi bản phát hành và ghi chú thay đổi: [Releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases). Các bản build do GitHub Actions tự tạo từ chính repo này.
 
@@ -252,6 +257,22 @@ Các lề này cũng được dùng để tính *Position X/Y* cho DaVinci in tr
 3. Chỉ những khung hình mà chat thực sự thay đổi mới được dựng, song song trên mọi nhân CPU.
 4. FFmpeg nén mỗi khung khác nhau một lần, thành chuỗi ảnh ở đúng tốc độ khung hình.
 5. App ghi lại bảng mẫu của file MOV để mỗi khung đầu ra trỏ đúng khung đã nén. Khung trùng dùng chung dữ liệu, kết quả là file MOV tốc độ khung hình cố định bình thường.
+
+## PewPew Tracker
+
+<p align="center"><img src="pewpew-tracker/docs/media/preview.gif" alt="Xem trước PewPew Tracker (dữ liệu mẫu)" width="720"></p>
+
+App Windows nhỏ (viết bằng Rust) giúp theo dõi tiến độ cắt lại các buổi livestream talkshow của PewPew. App chỉ đọc: không tải video, không xoá tệp, không sửa gì trên YouTube.
+
+- **Hàng đợi theo ngày**, tự gạch ngày đã có clip trên kênh của bạn (khớp cả clip ghi lệch 1 đến 2 ngày).
+- **Cần làm** xen kẽ Non-Talkshow (PewPew Show trước, rồi IRL) và Talkshow; nhãn **live-no-talkshow** cho buổi bỏ qua.
+- **Lịch đăng**, đọc lịch hẹn giờ từ YouTube nếu bạn nối kênh (quyền chỉ đọc).
+- **Lịch trên web** (Cloudflare Pages, miễn phí) cho người tải hộ: nút **Mở Google Drive để tải lên** và **Mở trong ChatOverlay**.
+- **Tự cập nhật** từ trang Releases của repo này, đối chiếu SHA-256.
+
+Tải: [các bản phát hành của PewPew Tracker](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true), tệp `PewPewTracker-windows-x64.zip`. Hướng dẫn đầy đủ: [pewpew-tracker/README.md](pewpew-tracker/README.md) và [HUONG-DAN](pewpew-tracker/docs/HUONG-DAN.txt). Mã nguồn ở thư mục [`pewpew-tracker/`](pewpew-tracker).
+
+**Ghi chú phát hành:** bản của ChatOverlay dùng thẻ `v1.3.1` (GitHub Actions tự dựng và phát hành). Bản của Tracker dùng thẻ `tracker-v0.2.23`, đính kèm tay tệp zip, và **bỏ tick "Set as the latest release"** để các link tải "bản mới nhất" của ChatOverlay ở trên vẫn đúng.
 
 ## Giấy phép
 

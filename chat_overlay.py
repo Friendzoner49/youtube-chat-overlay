@@ -2426,6 +2426,13 @@ def app_latest_release():
     """Bản phát hành mới nhất trên GitHub: {tag, url, page, notes, size, sha256} (url/sha256 rỗng nếu thiếu file).
     Latest GitHub release: {tag, url, page, notes, size, sha256} (url/sha256 empty when the asset is missing)."""
     data = json.loads(_http_get(f"https://api.github.com/repos/{APP_REPO}/releases/latest").decode("utf-8"))
+    if not re.match(r"^v\d", str(data.get("tag_name") or "")):
+        # repo này còn chứa bản phát hành của PewPew Tracker (thẻ tracker-v…): bỏ qua, lấy bản mới nhất của ChatOverlay
+        # this repo also holds PewPew Tracker releases (tracker-v… tags): skip them, take ChatOverlay's newest
+        lst = json.loads(_http_get(f"https://api.github.com/repos/{APP_REPO}/releases?per_page=30").decode("utf-8"))
+        own = [r for r in lst if isinstance(r, dict) and not r.get("draft") and not r.get("prerelease")
+               and re.match(r"^v\d", str(r.get("tag_name") or ""))]
+        data = max(own, key=lambda r: _vkey(r.get("tag_name")), default={})
     rel = {"tag": str(data.get("tag_name") or ""), "page": str(data.get("html_url") or APP_RELEASES),
            "notes": str(data.get("body") or ""), "url": "", "size": 0, "sha256": ""}
     for a in data.get("assets") or []:

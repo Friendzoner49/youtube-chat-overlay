@@ -1,0 +1,416 @@
+PEWPEW TRACKER 0.2.23 – HƯỚNG DẪN NGẮN
+======================================
+
+App cho bạn một hàng đợi: các buổi live của PewPew, bắt đầu từ video mốc rồi lùi dần về
+trước. Ngày nào bạn đã có clip thì bị gạch ngang. App chỉ hiện link và trạng thái.
+App KHÔNG tải video và KHÔNG xoá tệp nào.
+
+1. CHẠY APP
+   - Giải nén cả thư mục, mở PewPewTracker.exe. Không cần cài đặt.
+   - Giữ WebView2Loader.dll và thư mục yt-dlp nằm cạnh PewPewTracker.exe.
+   - Lần đầu Windows có thể hiện "Windows protected your PC" (vì exe chưa ký số):
+     bấm "More info" rồi "Run anyway".
+   - Bản 0.2.8 dùng chung dữ liệu với các bản trước, không mất gì.
+
+2. LẦN ĐẦU DÙNG
+   - Ở nước ngoài, không cần VPN: vào Cài đặt, mục "Dữ liệu từ YouTube", bấm
+     "Nhập file dữ liệu…" rồi chọn PewPew-du-lieu-2026-12-14-v5.json. Hàng đợi hiện ngay
+     (xem mục 8).
+   - Bấm "Quét lại" (góc trên). App đọc danh sách stream của các kênh nguồn, danh sách phát
+     và kênh của bạn. Bước này chỉ đọc tiêu đề, ngày, thời lượng, không tải video.
+   - Chọn "Thư mục nguồn" (nơi để stream đã tải) và "Thư mục thành phẩm" (nơi để clip đã dựng).
+
+3. MÀN HÌNH CHÍNH
+   - Buổi live ngắn hơn 20 phút không được tính (không hiện trong hàng đợi và phần Sau mốc
+     đến nay), trừ video mốc.
+   - Ô "Làm tiếp": ngày cần làm tiếp theo, kèm link từng buổi live của ngày đó.
+     "Mở" mở link trên trình duyệt, "Chép link" để bạn tự tải. Hai buổi live cùng một ngày
+     hiện chung một dòng, vì bạn gộp thành một clip.
+   - Làm xong thì bấm "Đã làm xong ngày này". Ngày nào không có đoạn nói chuyện thì bấm
+     "Bỏ qua". Cả hai đều gạch ngang ngày đó, bấm "Hoàn tác" nếu nhầm.
+   - Ngày nào đã có clip trong danh sách phát của bạn thì tự gạch ngang, không cần bấm.
+   - Hết các ngày đã có, bấm "Lấy ngày thêm 40 stream" ở cuối danh sách để đi tiếp về trước.
+
+4. ĐỔI VIDEO MỐC
+   - Rê chuột vào một dòng, bấm "Đặt làm mốc": hàng đợi bắt đầu từ ngày đó.
+   - Hoặc vào Cài đặt, dán link video vào ô "Video mốc" rồi bấm Lưu.
+   - Mốc mặc định: "Chúc buồn tuổi mới ... già rồi ^^" (jSOcvu6SAiA), YouTube ghi phát ngày 11/9/2019.
+
+5. DUNG LƯỢNG (mức mặc định 150 GB, đổi trong Cài đặt)
+   - Thanh dung lượng cộng cả hai thư mục: màu xanh là video nguồn, màu tím là thành phẩm.
+   - App nhận ra tệp thuộc ngày nào nhờ mã video trong tên tệp (yt-dlp mặc định đặt tên kiểu
+     "Tiêu đề [abc123XYZ_0].mp4") hoặc ngày trong tên tệp (11-9-2019, 2019-09-11, 20190911).
+   - Ngày đã xong mà còn video nguồn thì app liệt kê để bạn tự xoá nếu muốn.
+     Bấm "Hiện trong thư mục", app không xoá gì.
+   - App quét lại khi bạn quay lại cửa sổ app, hoặc bấm "Quét lại".
+
+6. DỮ LIỆU
+   - Lưu ở %LOCALAPPDATA%\PewPewTracker\data.json. Muốn chuyển sang máy khác thì chép tệp này.
+   - Ngày của stream tính theo giờ Việt Nam, lấy giờ bắt đầu phát trên YouTube.
+
+7. NẾU LẤY DỮ LIỆU BÁO LỖI
+   - yt-dlp cần bản mới để đọc được YouTube. Tải yt-dlp.exe mới tại
+     https://github.com/yt-dlp/yt-dlp/releases rồi thay vào thư mục yt-dlp, hoặc chọn tệp
+     trong Cài đặt.
+   - Nếu YouTube yêu cầu xác minh ("Sign in to confirm you're not a bot"), đợi một lúc rồi thử lại.
+   - Báo "không đọc được (chưa bật VPN…)": video PewPew bị chặn ở nước ngoài. Bật VPN
+     về Việt Nam rồi bấm lại. Stream đã nhập từ file dữ liệu vẫn hiện trong hàng đợi.
+
+8. FILE DỮ LIỆU (bản 0.2.4)
+   - File PewPew-du-lieu-…-v5.json có: các buổi live trong tab Live của kênh PewPew, từ cũ nhất
+     đến video mốc; các buổi live sau mốc đến nay của PewPew (năm 2026) và PewPewGame;
+     252 video trên kênh của bạn (gồm 11 video riêng tư/hẹn giờ bạn đã làm xong) (gồm cả danh sách phát Reup Full IRL); và các tập The PewPew Show, Karaoke Tâm Sự từ kênh khác (file md và
+     Minus Archive). Mở bằng nút "Nhập file dữ liệu…". Bản .csv cùng tên để xem bằng Excel.
+   - Nhập lại nhiều lần không sao: app không xoá gì, không đổi ngày đã lấy được bằng yt-dlp,
+     không đổi các ngày bạn đã gạch.
+   - Ngày có chữ "ước tính" (và dấu ? sau ngày) là ngày đoán theo thứ tự đăng, có thể lệch
+     vài ngày đến vài tuần. Muốn có ngày thật: bật VPN về Việt Nam, vào Cài đặt, bấm
+     "Lấy giờ chính xác cho … stream". App chỉ đọc giờ phát, không tải video.
+   - Dòng ghi chú màu vàng dưới link: video không công khai, bị giới hạn độ tuổi, hoặc
+     bản ngắn hơn. Video "không công khai" của Solitary Prince cần cài Deno thì yt-dlp
+     mới tải được.
+
+9. SAU MỐC ĐẾN NAY (mới ở bản 0.2.2)
+   - Phần này nằm trên hàng đợi. Nó gom theo ngày các buổi live từ 20 phút trở lên của
+     PewPew và PewPewGame, từ sau video mốc đến hôm nay, rồi so với danh sách phát VÀ các
+     video trên kênh của bạn. Ngày nào đã có video thì hiện "Đã có clip #…" hoặc
+     "Đã có trên kênh". Mặc định chỉ hiện ngày chưa có, bấm "Hiện tất cả" để xem hết.
+   - App so theo NGÀY ghi trong tiêu đề video của bạn: một video của bạn có thể ghép nhiều
+     buổi live trong cùng ngày, nên mọi buổi live của ngày đó đều tính là đã làm.
+   - Các buổi IRL đã khớp với danh sách phát Reup Full IRL (theo thời lượng) được ghi đúng
+     ngày trong tiêu đề video của bạn. Nhập file v5 khi đã có dữ liệu cũ thì app chỉ thêm các
+     video còn thiếu vào danh sách video của bạn, không xoá gì.
+   - Live bắt đầu sau 0h (giờ VN) mà hôm trước đã có clip thì tính là đã có ("đêm trước").
+   - Dòng ghi chú dưới link nói khả năng có talkshow, đoán theo tiêu đề. Đây chỉ là gợi ý,
+     bạn mở video để xem có đoạn phông đen nói chuyện không. Không có thì bấm "Bỏ qua".
+   - "mới live": live trong 3 ngày gần đây, có thể bạn chưa kịp làm.
+   - Kênh PewPewGame được thêm sẵn vào "Kênh nguồn". Ô "Kênh của bạn" trong Cài đặt là
+     link kênh của bạn; bấm "Quét lại" để đọc lại (cần VPN nếu YouTube chặn).
+   - Ngày có dấu ? là ước tính, có thể lệch vài ngày nên một buổi có thể bị báo thiếu hoặc
+     bị coi là đã có nhầm. Bật VPN về Việt Nam rồi bấm "Lấy giờ chính xác cho … buổi" ở đầu
+     phần này để so cho đúng.
+
+10. MỤC PEWPEW SHOW · IRL · BÁN HÀNG (mới ở bản 0.2.4, mỗi loại một màu từ bản 0.2.5)
+   - Mục riêng nằm trên phần Sau mốc đến nay, tách khỏi hàng đợi talkshow. Gồm:
+     các tập The PewPew Show cũ (2017–2018), các buổi IRL (Đi Cùng Pew, IRL Streaming,
+     Travel with Pew, camping, flycam...) và các buổi bán hàng (Tạp hóa PewPew, Megalive,
+     chốt đơn, Brand Day). Các buổi này không còn nằm trong hàng đợi talkshow.
+   - App nhận loại theo tiêu đề buổi live. Một ngày có cả buổi IRL và buổi thường thì
+     buổi IRL sang mục này, buổi thường ở lại hàng đợi talkshow.
+   - Đầu mục: "Đã xong X/N", thanh tiến độ và số đã xong theo từng loại.
+     Từ bản 0.2.11 chỉ còn hai loại: Talkshow (xanh dương) và Non-Talkshow (hồng). Non-Talkshow
+     gồm PewPew Show cũ, IRL và bán hàng.
+   - Tính là đã xong khi: kênh hoặc danh sách phát của bạn có video ghi cùng ngày (video ghi
+     IRL, hoặc Livestream bán hàng); với PewPew Show là video có chữ "PewPew Show" kèm
+     "Tập N" hoặc ngày phát; hoặc bạn bấm "Đã đăng".
+   - Lịch đăng nay nằm ở mục LỊCH ĐĂNG riêng (xem mục 12).
+   - Từ bản 0.2.11, phần chưa làm chuyển sang mục CẦN LÀM (xem mục 14).
+   - (Bản cũ) Danh sách "Chưa làm" xếp cũ nhất trước. "Đã đăng" ghi là đăng hôm nay; "Bỏ qua" nếu
+     không làm; "Hoàn tác" nếu nhầm. Các mục đã xong nằm trong "Đã xong hoặc bỏ qua".
+   - Video riêng tư/hẹn giờ không hiện khi app đọc kênh của bạn, nên app giữ chúng lại
+     (không mất khi bấm Cập nhật).
+
+11. KIỂM TRA VPN (mới ở bản 0.2.4)
+   - Một số video PewPew bị chặn ngoài Việt Nam ("Video unavailable"). Các video này có chữ
+     "Cần VPN" bên cạnh link.
+   - Nút "Kiểm tra VPN" trên cùng: app dùng yt-dlp đọc thử video mốc (mặc định "Kiss of the
+     Sea Show, Phú Quốc #3"). Hiện "VPN: tải được" thì lúc đó bạn tải được các video bị chặn;
+     "VPN: đang bị chặn" thì VPN chưa chạy hoặc chưa đúng nước. Có ghi giờ kiểm tra.
+   - Nút "Kiểm tra" cạnh từng video "Cần VPN" để thử riêng video đó. Kết quả có thể là:
+     Tải được, Bị chặn theo vùng, Video riêng tư, Giới hạn tuổi, Đã bị xoá/ẩn, Lỗi mạng...
+   - Kiểm tra chỉ đọc thông tin, KHÔNG tải video (yt-dlp luôn chạy với --skip-download).
+   - Đổi video kiểm tra trong Cài đặt, ô "Video kiểm tra VPN".
+   - Buổi sông Hồng 6/6/2026 đã được ghi là đã làm theo xác nhận của bạn.
+
+12. LỊCH ĐĂNG (mới ở bản 0.2.6)
+   - Mục trên cùng, dạng lịch theo tuần từ thứ 2 tuần này đến khoảng 2 tuần sau ngày xa nhất
+     bạn đã hẹn. Mỗi ngày một ô, tô theo màu loại video (xanh dương là talkshow).
+   - Thứ 3 và thứ 5 dành cho Non-Talkshow. Các ngày khác đăng talkshow cũ,
+     lần lượt theo hàng đợi talkshow (từ mốc lùi về trước).
+   - Ô viền liền: đã hẹn giờ hoặc đã đăng. Ô viền đứt: app gợi ý video nên đăng ngày đó.
+   - File v5 có sẵn 10 video bạn đã hẹn giờ từ 15/12 đến 26/12/2026 (Nhập file dữ liệu
+     PewPew-du-lieu-2026-12-14-v5.json; dữ liệu cũ không mất). Ngày 22/12 và 24/12 còn trống
+     nên app gợi ý PewPew Show tập 1 và tập 2.
+   - Hẹn giờ xong trên YouTube Studio thì bấm "Đã hẹn giờ" ở ô đó để app ghi lại. Bấm
+     "Bỏ hẹn" nếu nhầm.
+   - LIVE MỚI: buổi live mới chưa có clip (mới hơn ngày mới nhất bạn đã làm) được xếp vào
+     ngày sau buổi live (không phải thứ 3, thứ 5). Nếu ngày đó đã hẹn một talkshow, ô ghi
+     talkshow đó "dời sang" ngày trống đầu tiên sau ngày xa nhất đã hẹn, đúng cách bạn làm.
+     Đổi ngày trên YouTube Studio xong thì bấm "Đã chèn và dời xong": app ghi live mới vào
+     ngày đó và talkshow sang ngày mới. "Hoàn tác dời" nếu nhầm.
+   - Chưa nối YouTube thì bấm "Đã hẹn giờ" sau khi hẹn giờ trên YouTube Studio. Nối YouTube
+     (mục 13) thì app tự đọc các ngày đã hẹn, kể cả khi bạn dời ngày trong Studio.
+
+13. NỐI THẲNG YOUTUBE (mới ở bản 0.2.7, tuỳ chọn, CHỈ ĐỌC)
+   - NÚT "QUÉT LẠI" (bản 0.2.8): một nút ở góc trên (cũng có ở đầu Lịch đăng) quét tất cả cùng
+     lúc: lịch hẹn giờ trên YouTube, live mới của PewPew và PewPewGame (chỉ đọc 40 stream mới
+     nhất mỗi kênh, lâu chưa quét thì tự đọc hết), danh sách phát của bạn, kênh của bạn (khi
+     chưa nối YouTube), ngày giờ của các live mới, hai thư mục trên máy và VPN. Chỉ đọc, không
+     tải gì. Hẹn giờ trên YouTube Studio xong, bấm "Quét lại": video vừa hẹn tự hiện vào đúng
+     ngày, video bị dời tự sang ngày mới. Quay lại cửa sổ app cũng tự đọc lịch YouTube (tối đa
+     2 phút một lần). Khi đã nối YouTube, app ẩn nút "Đã hẹn giờ".
+   - Bản 0.2.9: video hẹn giờ mà bạn đã thêm vào danh sách phát cũng hiện đúng ngày trên Lịch
+     đăng (bản 0.2.8 bỏ sót các video này).
+   - Bản 0.2.10: tiêu đề và loại của video hẹn giờ lấy thẳng từ YouTube. Ngày đã hẹn trên
+     YouTube luôn được giữ; bạn hẹn video bất kỳ vào thứ 3 hoặc thứ 5 thì tập PewPew Show gợi ý
+     tự lùi sang thứ 3, thứ 5 trống kế tiếp. Khi quét mà VPN không chạy hoặc một nguồn lỗi, phần
+     nào làm được vẫn làm và lưu; thanh trạng thái ghi rõ "Chưa làm được: …". Live mới chưa lấy
+     được ngày sẽ được thử lại ở các lần Quét lại sau.
+   - Nối xong, mỗi lần mở app (hoặc bấm "Quét lại" ở Lịch đăng) app đọc 300 video mới nhất
+     trên kênh của bạn, kể cả video riêng tư và hẹn giờ, rồi tự điền lịch. Bạn dời ngày trong
+     YouTube Studio thì lịch trong app đổi theo.
+   - App chỉ có quyền ĐỌC (youtube.readonly). App không đăng, không sửa, không xoá gì trên
+     YouTube. Mã đăng nhập lưu trong youtube.json ở thư mục dữ liệu của app, trên máy bạn.
+   - Cần làm một lần, trên máy tính (khoảng 10 phút, miễn phí):
+     1) Mở console.cloud.google.com, đăng nhập Google. Tạo dự án mới, tên "PewPew Tracker".
+        Ô Location/Parent resource để trống thì bấm Browse, chọn "No organization".
+     2) Vào APIs & Services > Library, tìm "YouTube Data API v3", bấm Enable.
+     3) Vào Google Auth Platform (OAuth consent screen), bấm Get started. App name:
+        PewPew Tracker, email: của bạn, Audience: External. Đọc và đồng ý điều khoản của
+        Google, bấm Create.
+     4) Mục Audience > Test users: thêm email Google của bạn.
+     5) Mục Clients > Create client. Application type: Desktop app, tên PewPew Tracker,
+        bấm Create, rồi bấm Download JSON.
+     6) Trong app: Cài đặt > Kết nối YouTube > "Chọn file client_secret….json" (chọn file vừa
+        tải), hoặc dán Client ID và Client secret rồi bấm "Lưu Client ID".
+     7) Bấm "Kết nối YouTube". Trình duyệt mở trang Google: chọn tài khoản, chọn kênh
+        Fanpewpew nếu được hỏi, bấm Continue/Cho phép. Thấy "Đã kết nối YouTube" thì đóng tab.
+   - Dự án để ở chế độ Testing thì Google cho đăng nhập 7 ngày. Hết hạn thì lần mở app sau tự
+     hiện bảng "Xác nhận lại kết nối YouTube": bấm "Kết nối lại", trình duyệt mở trang Google,
+     bấm Cho phép là xong. Bấm "Để sau" thì bảng hiện lại ở lần mở app tới. Muốn khỏi phải nối lại, bấm "Publish app" ở mục Audience; khi đăng
+     nhập Google sẽ báo "Google hasn't verified this app": đây là app của chính bạn, bấm
+     Advanced rồi "Go to PewPew Tracker".
+   - Ngắt kết nối: Cài đặt > "Ngắt kết nối" (app huỷ luôn quyền đọc với Google).
+   - Phải kết nối trên chính máy chạy app (Google chuyển về địa chỉ 127.0.0.1 của app).
+   - Cần Windows 10 bản 1803 trở lên (dùng curl có sẵn trong Windows).
+
+14. CẦN LÀM (mới ở bản 0.2.11)
+   - Mục ngay dưới Lịch đăng, gộp mọi video chưa làm, xen kẽ một Non-Talkshow rồi một Talkshow,
+     để làm theo thứ tự đó là vừa khớp lịch đăng.
+   - Non-Talkshow: buổi IRL, bán hàng gần nhất trước, rồi các tập PewPew Show từ Tập 1.
+   - Talkshow: các buổi gần đây còn thiếu (sau mốc) trước, rồi từ mốc lùi về trước.
+   - Hiện 20 mục đầu, bấm "Xem thêm" để mở thêm.
+   - Sửa link: Tập 1 PewPew Show trước đây mở nhầm "Talkshow 42" của kênh PEWPEW (17/8/2017).
+     Nay nút Mở dẫn đúng bản PewPew Show Tập 1 (12/8/2017, Solitary Prince). Talkshow 42 vẫn
+     để làm link phụ. Không cần nhập lại file dữ liệu.
+
+15. LỊCH TRÊN WEB (mới ở bản 0.2.12, chuyển sang Cloudflare Pages ở bản 0.2.13, tuỳ chọn, miễn phí)
+   - App đẩy Lịch đăng và mục Cần làm lên một trang của bạn, địa chỉ dạng
+     https://pewpew-lich.pages.dev. Ai có link xem đều xem được lịch, mở và chép được link
+     video, nhưng không sửa được gì.
+   - Bạn (chủ kênh) mở "link chủ kênh" một lần trên điện thoại hoặc máy khác là đăng nhập. Sau
+     đó bấm Đã đăng, Xong, Bỏ qua hoặc Đã hẹn giờ ngay trên web. App đang chạy ở máy nhà
+     tự ghi các thay đổi đó trong khoảng 20 giây, rồi đẩy lịch mới lên.
+   - Việc nặng (yt-dlp, VPN, thư mục video, nối YouTube) vẫn chạy trên máy bạn. App không gửi
+     mã Google, YouTube hay đường dẫn thư mục lên trang. App cũng không cần mã API Cloudflare.
+   - Gói miễn phí của Cloudflare là đủ (xem giới hạn ở mục 17).
+   - Làm một lần, trên dash.cloudflare.com (khoảng 10 phút):
+     1) Chỗ lưu: Storage & Databases > Workers KV, bấm "Create instance", tên pewpew-lich.
+        (Bạn đã tạo rồi thì bỏ qua bước này.)
+     2) Lấy thư mục tải lên: trong app, Cài đặt > Lịch trên web > bấm "Mở thư mục tải lên".
+        Explorer mở ra, chọn sẵn thư mục cloudflare-pages.
+     3) Tạo trang: trên Cloudflare vào Workers & Pages, bấm "Create application", chọn thẻ
+        Pages, bấm "Get started" ở dòng "Drag and drop your files". Đặt tên dự án
+        pewpew-lich, kéo cả thư mục cloudflare-pages vào ô tải lên, bấm "Deploy site".
+     4) Gắn chỗ lưu: mở dự án pewpew-lich > Settings > Bindings > Add > chọn "KV namespace".
+        Ô "Variable name" gõ đúng chữ LICH (viết hoa), ô "KV namespace" chọn pewpew-lich,
+        bấm Save.
+     5) Tải lên lại (bắt buộc, vì chỗ lưu chỉ có hiệu lực từ lần tải lên sau): vào thẻ
+        Deployments, bấm "Create a new deployment", chọn Production, kéo lại thư mục
+        cloudflare-pages vào, bấm "Save and Deploy".
+     6) Nối: chép địa chỉ ….pages.dev ở đầu trang dự án (nếu tên pewpew-lich đã có người dùng,
+        Cloudflare thêm vài chữ phía sau, cứ chép đúng địa chỉ nó hiện). Dán vào ô "Địa chỉ
+        trang" trong app, bấm "Nối trang". Thấy "Đã nối Lịch trên web" là xong, app đẩy lịch lên
+        ngay.
+   - Mở địa chỉ trang mà thấy dòng "Chưa gắn KV namespace…" là còn thiếu bước 4 hoặc bước 5.
+   - Sau đó: "Chép link xem" để gửi người khác; "Chép link chủ kênh" để mở trên máy của bạn.
+     Link chủ kênh có mã riêng, đừng gửi cho ai. Mã này chỉ lưu trong web.json ở thư mục dữ liệu
+     của app và trong trình duyệt bạn đã đăng nhập. Muốn đăng xuất trên web: bấm Đăng xuất.
+   - Lịch trên web tự cập nhật gần như ngay khi lịch trong app đổi (xem mục 17). Nút "Cập nhật
+     lên web" để đẩy ngay.
+   - Thay đổi làm trên web mà máy nhà chưa lấy về hiện "chờ máy nhà" và bấm Huỷ được.
+   - Đổi sang máy khác hoặc cài lại máy: Cloudflare chỉ nhận app đầu tiên làm chủ trang. Muốn cho
+     app mới làm chủ: vào Workers KV > pewpew-lich, xoá mục keyhash, rồi bấm "Nối trang" lại.
+   - Khi app báo "Mã trên Cloudflare cũ hơn app" (sau khi bạn cài bản app mới), làm lại bước 2
+     và bước 5.
+
+16. THẺ CẦN TẢI CHO NGƯỜI TẢI VIDEO (mới ở bản 0.2.14)
+   - Trang web có hai thẻ: Lịch (như cũ) và Cần tải. Thẻ Cần tải liệt kê 80 video chưa làm tiếp
+     theo, xếp theo ngày đăng dự kiến: các ngày gợi ý trên Lịch đăng (kể cả live mới), rồi kéo
+     dài tiếp theo cùng quy tắc (thứ 3, thứ 5 Non-Talkshow, ngày khác talkshow).
+   - Mỗi dòng: ngày đăng dự kiến và còn bao nhiêu ngày, loại video, tiêu đề, ngày live, dung lượng
+     ước tính, các link video (link đầu là bản chính, link ghi "dự phòng" chỉ dùng khi bản chính
+     lỗi), và trạng thái (từ bản 0.2.16): để trống khi chưa làm, Đã tải, Bỏ qua, Đã làm.
+   - Đầu thẻ: tổng số video chưa tải và dung lượng; số video đăng trong 7 ngày tới. Lọc: Chưa
+     tải, Chưa làm, Bỏ qua, Tất cả (mặc định Tất cả). Nút "Chép link chính của mục đang hiện" chép một lần cả loạt link
+     (mỗi dòng một link) để dán vào trình tải.
+   - Link người tải: trong app, Cài đặt > Lịch trên web > "Chép link người tải", gửi cho người ở
+     Việt Nam. Họ mở link là vào thẳng thẻ Cần tải, bấm được Đã tải, Bỏ qua, Đã làm, Hoàn tác (mục 18).
+     Họ không bấm được Xong, Bỏ qua, Đã hẹn giờ và không sửa được lịch. Bạn (link chủ kênh)
+     cũng bấm được các nút ở thẻ Cần tải.
+   - Trạng thái người tải đánh dấu lưu trên trang web; app trên máy chỉ hiện ra để bạn theo dõi
+     (mục 18), không tự đổi Lịch đăng hay đánh dấu của bạn. Khi bạn
+     hẹn giờ video đó trên YouTube và bấm Quét lại, video rời khỏi thẻ Cần tải.
+   - Ngày đăng dự kiến có thể dời khi bạn hẹn giờ khác hoặc có live mới.
+   - Cập nhật lên trang: cài app 0.2.14, rồi làm lại bước 2 và bước 5 ở mục 15 (tải thư mục
+     cloudflare-pages lên lại). Không cần làm lại các bước khác.
+
+17. ĐỒNG BỘ GẦN THỜI GIAN THỰC (mới ở bản 0.2.15)
+   - Khi app đang chạy ở máy nhà:
+     · 20 giây một lần app lấy các thay đổi làm trên web (Xong, Bỏ qua, Đã đăng, Đã hẹn giờ) và
+       ghi vào app. Từ bản 0.2.18: khi bạn thu nhỏ hoặc rời cửa sổ app quá 2 phút, hay không
+       đụng vào app 10 phút, nhịp giãn ra 60 giây; để yên 1 giờ thì 2 phút. Quay lại cửa sổ app
+       là kiểm tra ngay.
+     · App chỉ đẩy lịch lên web khi lịch thật sự đổi (bạn ghi gì, Quét lại, quét YouTube, sang
+       ngày mới), chậm nhất khoảng 25 giây sau. Lịch không đổi thì không đẩy, để giữ lượt ghi.
+   - Trang web đang mở và có người dùng: 15 giây kiểm tra một lần. Để yên 10 phút: 60 giây một
+     lần. Chuyển sang thẻ khác hoặc tắt màn hình: dừng, mở lại là kiểm tra ngay. Cạnh giờ cập
+     nhật có dòng "kiểm tra … giây trước".
+   - Đánh dấu của người tải hiện trên máy người khác trong khoảng 15 giây. Đổi lịch từ app
+     hoặc thay đổi làm trên web hiện trên trang của mọi người trong khoảng dưới 1 phút.
+   - Không phải tức thì từng giây. Máy nhà tắt app thì thay đổi trên web hiện "chờ máy nhà" cho
+     đến khi mở app lại.
+   - Vẫn trong gói miễn phí của Cloudflare (mỗi ngày 100.000 lượt đọc, 100.000 lượt gọi trang,
+     1.000 lượt ghi): app chạy cả ngày dùng khoảng 13.000 lượt đọc; mỗi trang đang mở dùng
+     khoảng 720 lượt đọc mỗi giờ. Đủ cho vài người mở trang nhiều giờ mỗi ngày. Nếu quá giới hạn
+     thì trang báo lỗi đến 7 giờ sáng hôm sau (giờ Việt Nam), không mất tiền.
+   - Cập nhật lên trang: cài app 0.2.15, rồi làm lại bước 2 và bước 5 ở mục 15 (tải thư mục
+     cloudflare-pages lên lại). Không cần làm lại các bước khác.
+
+18. DANH SÁCH GỌN VÀ NÚT CHO NGƯỜI TẢI (mới ở bản 0.2.16)
+   - Trong app, mục Cần làm, mục Sau mốc đến nay và mục Hàng đợi (từ bản 0.2.17) chỉ hiện 10
+     dòng đầu, cuộn trong khung để xem tiếp (không còn nút Xem thêm).
+   - Trên web, thẻ Cần tải, mỗi video có nút cho người tải:
+     · Chưa làm: để nguyên, có nút Đã tải, Đã làm, Bỏ qua.
+     · Đã tải: hiện chữ Đã tải, còn nút Đã làm, Bỏ qua, Hoàn tác.
+     · Đã làm: video bị gạch ngang, chỉ còn nút Hoàn tác.
+     · Bỏ qua: video mờ đi, chỉ còn nút Hoàn tác.
+     · Hoàn tác: đưa video về Chưa làm.
+   - App đang chạy lấy các trạng thái này về khoảng 20 giây một lần: dòng video trong Cần làm và
+     Sau mốc đến nay hiện "Người tải: Đã tải", "Người tải: Bỏ qua" hoặc "Người tải: Đã làm", đầu
+     mục Cần làm có dòng tổng (ví dụ "Người tải trên web: 1 đã tải, 1 bỏ qua"). Đây chỉ là để bạn
+     theo dõi: video người tải bỏ qua vẫn nằm trong Lịch đăng cho đến khi bạn tự bấm Bỏ qua trong
+     app hoặc trên web.
+   - Cập nhật lên trang: cài app 0.2.16, rồi làm lại bước 2 và bước 5 ở mục 15 (tải thư mục
+     cloudflare-pages lên lại). Không cần làm lại các bước khác. Bản 0.2.17 không đổi trang web:
+     đã tải thư mục của bản 0.2.16 lên rồi thì chỉ cần cài app.
+
+19. MỞ NHANH, TÌM KIẾM, THU GỌN, PHÍM TẮT (mới ở bản 0.2.18)
+   - Mở app: hiện ngay màn hình lần trước (hơi mờ, dòng "Đang mở…" trên thanh trên cùng) trong
+     lúc đọc dữ liệu, rồi thay bằng số liệu mới. Đếm thư mục, quét YouTube và kiểm tra web chạy
+     ngầm sau khi lịch đã hiện.
+   - Ô tìm kiếm trên thanh trên cùng: gõ tên, khách mời, số tập hoặc ngày (ví dụ "tập 1",
+     "pewpew show", "17/11"). Không cần gõ dấu, 06/06 hay 6/6 đều được. Lọc ngay ba mục Cần làm,
+     Sau mốc đến nay, Hàng đợi, đầu mỗi mục ghi số kết quả. Bấm Esc trong ô để xoá.
+   - Thu gọn: bấm tiêu đề "▾ Cần làm", "▾ Sau mốc đến nay" hoặc "▾ Hàng đợi" để đóng, bấm lần nữa
+     để mở. App nhớ mục nào đang đóng. Khi đang tìm, mục đóng vẫn hiện kết quả.
+   - Phím tắt:
+     · Ctrl+R (hoặc F5): Quét lại.
+     · Ctrl+F: vào ô tìm kiếm; Enter hoặc mũi tên xuống để chọn dòng đầu kết quả.
+     · Mũi tên lên, xuống: chọn dòng trong ba mục trên (dòng chọn có viền cam).
+     · Enter: đánh dấu dòng đang chọn là Xong (dòng Non-Talkshow: Đã đăng hôm nay, hoặc Đã
+       đăng/hẹn giờ vào ngày gợi ý). Muốn hoàn tác thì bấm Hoàn tác trên dòng đó.
+     · Esc: bỏ chọn.
+   - Bản này không đổi trang web: đã tải thư mục của bản 0.2.16 lên rồi thì chỉ cần cài app.
+
+20. CHỌN NHIỀU DÒNG, MÀU ĐẾM NGƯỢC, SÁNG/TỐI, KÉO THẢ (mới ở bản 0.2.19)
+   - Chọn nhiều dòng (trong Cần làm, Sau mốc đến nay, Hàng đợi):
+     · Ctrl + bấm: thêm hoặc bớt từng dòng.
+     · Shift + bấm (hoặc Shift + mũi tên): chọn liền một đoạn.
+     · Thanh "Đã chọn N video" hiện ở cuối màn hình: Xong cả N (hoặc bấm Enter), Bỏ qua cả N,
+       Bỏ chọn (hoặc Esc). Dòng Non-Talkshow được ghi là Đã đăng hôm nay.
+   - Màu đếm ngược tới ngày đăng dự kiến: mỗi dòng chưa làm có thẻ "Đăng T3 22/12 · còn 6 ngày".
+     Còn 5 ngày trở xuống thẻ màu vàng, còn 2 ngày trở xuống màu đỏ. Ô ngày trên Lịch đăng còn
+     việc chưa làm cũng viền vàng hoặc đỏ theo cùng quy tắc.
+   - Sáng hoặc tối: mặc định theo cài đặt sáng/tối của Windows, đổi Windows là app đổi theo ngay.
+     Muốn cố định thì vào Cài đặt, mục Giao diện: Theo Windows, Luôn tối, Luôn sáng.
+   - Kéo thả đổi thứ tự trong Cần làm: giữ chuột vào dòng (có dấu ⠿) rồi kéo lên hoặc xuống, vạch
+     cam cho biết chỗ thả. Talkshow chỉ đổi chỗ với Talkshow, Non-Talkshow với Non-Talkshow (danh
+     sách vẫn xen kẽ hai loại), thả vào giữa dòng khác loại thì video vào chỗ cùng loại gần nhất.
+     Lịch đăng và trang web xếp lại theo thứ tự mới. Đang chọn nhiều dòng thì kéo một dòng sẽ kéo
+     cả nhóm cùng loại. Video mới (live mới) vẫn vào đúng chỗ tự nhiên. Muốn bỏ thứ tự đã kéo thì
+     bấm "Về thứ tự gốc" ở đầu mục Cần làm. Thứ tự được lưu cùng dữ liệu của app.
+   - Bản này không đổi trang web: đã tải thư mục của bản 0.2.16 lên rồi thì chỉ cần cài app.
+
+21. Ô THEO DÕI THUMBNAIL, TIÊU ĐỀ, TIMELINE (mới ở bản 0.2.20)
+   - Mỗi dòng video (Cần làm, Sau mốc đến nay, Hàng đợi, Non-Talkshow đã xong) và mỗi video trên
+     Lịch đăng có ba ô nhỏ: Thumbnail, Tiêu đề, Timeline. Làm xong việc nào thì bấm ô đó, ô chuyển
+     xanh có dấu ✓. Bấm lần nữa để bỏ. Cùng một video ở nhiều mục thì đổi cùng lúc.
+   - Trang web (Lịch, Cần làm, Cần tải) hiện ba ô này cho mỗi video: "✓ Thumbnail" là đã xong,
+     "Chưa Thumbnail" là còn thiếu, để người hỗ trợ biết việc nào còn thiếu. Trên web chỉ xem,
+     đánh dấu trong app. Trang cập nhật trong khoảng nửa phút sau khi bạn bấm.
+   - Bản này ĐỔI trang web: cài app 0.2.20, rồi làm lại bước 2 và bước 5 ở mục 15 (bấm Mở thư mục
+     tải lên trong Cài đặt, rồi kéo thả thư mục cloudflare-pages lên Cloudflare Pages ở Create a new
+     deployment). Chưa tải lên lại thì trang cũ vẫn chạy nhưng không hiện ba ô, và Cài đặt sẽ nhắc.
+
+22. CHỈ CÒN HAI TRẠNG THÁI: XONG VÀ CHƯA (mới ở bản 0.2.21)
+   - Buổi live không có đoạn talkshow: bấm Bỏ qua như trước. Từ bản này Bỏ qua được tính là xong:
+     video rời khỏi Cần làm, dòng hiện "Xong · bỏ qua", số đã xong và thanh tiến độ tính cả mục bỏ qua.
+   - App vẫn nhớ mục nào là bỏ qua, nên đầu mục Non-Talkshow và Hàng đợi ghi thêm "trong đó N bỏ qua,
+     không có talkshow". Dữ liệu cũ giữ nguyên, không cần làm gì.
+   - Hoàn tác trên dòng vẫn đưa video về chưa làm.
+   - Bản này không đổi trang web: đã tải thư mục của bản 0.2.20 lên rồi thì chỉ cần cài app.
+
+23. TAB "TIMELINE & TIÊU ĐỀ" (mới ở bản 0.2.22)
+   Tab này ghép skill làm timeline, nội dung chính và tiêu đề vào app. App không tự chạy AI: nó mở
+   Claude Code trong một cửa sổ riêng, gõ sẵn yêu cầu cho video, rồi đọc kết quả trong thư mục để hiện lên.
+   Cài một lần:
+   - Cài skill theo HUONG-DAN trong timeline-tieude-pewpew.zip (giải nén, nhấp đôi CAI-DAT.bat,
+     chọn thư mục cài, ví dụ K:\TimelinePewPew, kéo thư mục secondbrain vào).
+   - Chưa có Claude Code thì cài theo hướng dẫn đó (dòng PowerShell irm ... | iex), mở MO-CLAUDE.bat
+     một lần để đăng nhập.
+   - Trong app bấm tab "Timeline & tiêu đề" ở thanh trên cùng, bấm Chọn… và chọn thư mục cài skill
+     (thư mục có MO-CLAUDE.bat), bấm Lưu.
+   Mỗi video:
+   1. Dán link video (hoặc mã 11 ký tự) vào ô. Hoặc bấm Chọn ở mục "Video gần đây trên kênh".
+   2. Có file .srt thì bấm "Chọn file .srt": app chép vào vao\<mã>.srt. File cũ cùng tên được đổi tên
+      thành .cu, không xoá. Không có .srt thì Claude lấy phụ đề YouTube.
+   3. Bấm "Mở Claude Code". Cửa sổ Claude Code hiện ra với yêu cầu đã gõ sẵn. Claude xin chạy lệnh
+      "node ..." thì chọn Yes. Trả lời số tiêu đề muốn dùng ngay trong cửa sổ đó.
+   4. Trong app, video hiện "Đang làm", rồi "Có bản nháp", rồi "Đã lưu dd/mm" khi Claude lưu bản chốt vào
+      secondbrain. Bấm Xem để đọc tiêu đề và timeline, bấm Chép để dán lên YouTube Studio.
+   - Video đã lưu bản chốt được tự đánh dấu Tiêu đề và Timeline ở dòng của video đó trong tab Tiến độ.
+     Thumbnail vẫn do bạn tự đánh dấu.
+   - Lịch đăng (trong app và trên web) không còn ba ô Thumbnail, Tiêu đề, Timeline cho gọn. Ba ô vẫn ở
+     các dòng trong Cần làm. Trang web không cần tải lên lại.
+
+24. BẢN 0.2.23: KHỚP CLIP LỆCH NGÀY, TỰ CẬP NHẬT, LINK DRIVE, CÀI ĐẶT TỰ LƯU
+   Khớp clip lệch ngày
+   - Ngày của nhiều buổi live gần đây chỉ là ngày ước tính (±3 ngày, có dấu "?"). Trước đây app chỉ gạch
+     ngày khi clip của bạn ghi đúng ngày đó, nên buổi "What does PewPew think…" (ước tính 27/11) vẫn hiện
+     "cần làm" dù bạn đã đăng clip 26/11.
+   - Giờ app khớp cả clip ghi ngày lệch 1 đến 2 ngày. Clip nào trùng thời lượng với buổi live được ưu tiên,
+     rồi tới clip gần ngày nhất. Mỗi clip chỉ khớp một buổi. Buổi có ngày giờ thật (không ước tính) chỉ khớp
+     lệch khi trùng thời lượng. Ô trạng thái ghi "lệch N ngày", rê chuột để xem.
+   - Ngày tính theo giờ Việt Nam như trước, không phụ thuộc đồng hồ máy bạn.
+   - Nếu app khớp nhầm, bấm Xong hoặc Bỏ qua ở ngày đúng: ngày bạn đã tự đánh dấu không bị khớp lại.
+   Non-Talkshow: PewPew Show trước
+   - Mục Cần làm đưa PewPew Show lên trước, buổi IRL xếp sau.
+   - Clip IRL đăng "không công khai" vẫn tính là đã đăng (ngày đó được gạch), nhưng không chiếm một ngày
+     trên Lịch đăng.
+   Nhãn live-no-talkshow
+   - Ngày bạn bấm "Bỏ qua" (vì buổi đó không có talkshow) hiện nhãn live-no-talkshow, khác với ngày Xong
+     thật. Phần đếm ở đầu mục ghi số ngày live-no-talkshow. Ở mục Sau mốc đến nay, bấm "Hiện tất cả" để
+     thấy cả những ngày này.
+   Tự cập nhật
+   - Mỗi ngày một lần khi mở, app xem trên GitHub (github.com/Friendzoner49/youtube-chat-overlay, các bản "tracker-v…") có bản mới
+     không. Có thì góc trên hiện nút "Có bản mới". Vào Cài đặt, mục "Phiên bản", bấm "Cập nhật lên …".
+   - App tải gói, đối chiếu mã SHA-256, thay tệp của app (tệp cũ đổi thành .old rồi tự xoá lần mở sau)
+     và tự mở lại. Dữ liệu, lịch, kết nối YouTube và trang web giữ nguyên.
+   - Muốn kiểm tra ngay thì bấm "Kiểm tra bản mới". Lỗi mạng chỉ báo trong Cài đặt, không làm phiền.
+   Link Google Drive cho người tải
+   - Cài đặt có ô "Link Google Drive cho người tải". Dán link thư mục Drive (https://drive.google.com/...)
+     rồi lưu. Người mở trang web bằng link người tải (và bạn) thấy nút "Mở Google Drive để tải lên" ở
+     thẻ Cần tải. Người chỉ có link xem không thấy link này.
+   - Cần tải trang web lên lại một lần (trang web bản 7): Cài đặt > Lịch trên web > "Mở thư mục tải lên",
+     rồi trong Cloudflare tạo deployment mới và kéo thư mục cloudflare-pages vào, như mục 15.
+   - Nhớ chia sẻ thư mục Drive cho người tải ngay trong Google Drive: app chỉ hiện link.
+   Nút "Mở trong ChatOverlay" cho người tải
+   - Ở thẻ Cần tải trên web, cạnh "Chép link" của mỗi video có nút "Mở trong ChatOverlay". Bấm là ChatOverlay
+     mở ra với link dán sẵn ở tab Tải video, người tải chỉ cần bấm "Tải video".
+   - Người tải cần ChatOverlay bản 1.3.1 trở lên và mở app đó một lần trên máy (để Windows biết nút này mở
+     ChatOverlay). Lần đầu trình duyệt hỏi có mở ChatOverlay không: bấm Mở.
+   - Cũng cần tải trang web lên lại một lần như trên (cùng lần với link Drive).
+   Cài đặt tự lưu
+   - Bấm ra ngoài hộp Cài đặt là tự lưu những gì bạn vừa sửa rồi đóng. Có ô sai (ví dụ link Drive không
+     đúng) thì app báo và giữ hộp mở. Muốn bỏ thay đổi thì bấm "Đóng không lưu".

@@ -16,6 +16,10 @@
 
 <p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
 
+> **This repo holds two apps.**
+> - **ChatOverlay** (this page): turns a live-chat replay into a transparent overlay video, and downloads YouTube videos.
+> - **[PewPew Tracker](pewpew-tracker/README.md)** (Vietnamese UI): a Windows app that tracks progress on cutting talkshow clips from PewPew's live streams, with a posting schedule and a web page for helpers. Its **Open in ChatOverlay** button pastes the link straight into ChatOverlay's Download video tab. See [PewPew Tracker](#pewpew-tracker) below.
+
 <p align="center"><img src="docs/styles.png" alt="Three chat styles: text only, bubbles, panel"></p>
 
 ## Download
@@ -26,6 +30,7 @@ No Python needed. Unzip and run.
 |---|---|---|---|
 | **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~90 MB | **Unzip the whole folder**, then run `ChatOverlay.exe`. FFmpeg is included |
 | **macOS** (Apple Silicon) | [**ChatOverlay-macos.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Needs FFmpeg (`brew install ffmpeg`). Unsigned: see [first launch on macOS](#macos-first-launch) |
+| **PewPew Tracker** (Windows 10 / 11) | [**PewPewTracker-windows-x64.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true) | ~25 MB | Releases tagged `tracker-v…`. See [PewPew Tracker](#pewpew-tracker) |
 
 All releases and change notes: [Releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases). Builds are produced automatically by GitHub Actions from this repository.
 
@@ -258,6 +263,22 @@ These margins are also used to compute the DaVinci *Position X/Y* printed in the
 5. The app rewrites the MOV sample table so every output frame points at the right compressed frame. Repeated frames share data and the result is a normal constant-frame-rate MOV. Other formats are converted from a lossless intermediate built the same way.
 
 In testing, all eight output types had exactly the expected number of frames, and every sampled frame (including mid-animation frames at 60 fps) showed the right chat state at the right time.
+
+## PewPew Tracker
+
+<p align="center"><img src="pewpew-tracker/docs/media/preview.gif" alt="PewPew Tracker preview (sample data)" width="720"></p>
+
+A small Windows app (Rust) for tracking progress on re-cutting PewPew's livestream talkshows. Its interface is in Vietnamese. It is read-only: it never downloads videos, deletes files or changes anything on YouTube.
+
+- **Day queue** that ticks off days already clipped on your channel (also matching clips dated 1 to 2 days off).
+- **To do** list alternating Non-Talkshow (PewPew Show first, then IRL) and Talkshow; a **live-no-talkshow** label for skipped streams.
+- **Posting schedule**, reading scheduled times from YouTube if you connect your channel (read-only scope).
+- **Web schedule** (Cloudflare Pages, free) for helpers, with **Open Google Drive to upload** and **Open in ChatOverlay** buttons.
+- **Self-update** from this repo's Releases, verified by SHA-256.
+
+Download: [PewPew Tracker releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true), file `PewPewTracker-windows-x64.zip`. Full guide (Vietnamese): [pewpew-tracker/README.md](pewpew-tracker/README.md) and [HUONG-DAN](pewpew-tracker/docs/HUONG-DAN.txt). Source: [`pewpew-tracker/`](pewpew-tracker).
+
+**Release note:** ChatOverlay releases use tags like `v1.3.1` (built and published by GitHub Actions). Tracker releases use tags like `tracker-v0.2.23`, with the zip attached by hand, and **"Set as the latest release" unticked** so ChatOverlay's "latest" download links above keep working.
 
 ## License
 

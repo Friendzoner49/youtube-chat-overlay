@@ -1,0 +1,4 @@
+/target/
+*.zip
+PewPew-du-lieu-*.json
+!docs/media/*.png

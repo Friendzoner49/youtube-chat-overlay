@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PewPew Tracker</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">PewPew Tracker</div>
+  <nav class="tabs"><button class="on" data-act="tab" data-tab="main">Tiến độ</button><button data-act="tab" data-tab="tt">Timeline &amp; tiêu đề</button></nav>
+  <div id="vpn" class="vpn"></div>
+  <div id="job" class="job hidden"></div>
+  <input id="q" class="search" type="search" placeholder="Tìm tên, số tập, ngày (Ctrl+F)" autocomplete="off" spellcheck="false">
+  <button class="primary hidden" id="updBtn" data-act="openSettings" title="Mở Cài đặt để xem và cập nhật bản mới">Có bản mới</button>
+  <button class="primary" id="scanAll" data-act="scanAll" title="Đọc lại tất cả: lịch YouTube, live mới, kênh và danh sách phát của bạn, thư mục, VPN. Chỉ đọc, không tải. Phím tắt Ctrl+R.">⟳ Quét lại</button>
+  <button class="gear" data-act="openSettings" title="Cài đặt">⚙ Cài đặt</button>
+</header>
+<main class="main">
+  <div class="cards">
+    <section class="card" id="next"></section>
+    <section class="card" id="usage"></section>
+  </div>
+    <section id="cal"></section>
+    <section id="need"></section>
+    <section id="special"></section>
+    <section id="after"></section>
+    <section id="queue"></section>
+</main>
+<main id="tt" class="ttmain hidden"></main>
+<div id="settings" class="overlay hidden"><div class="dialog"><h2>Cài đặt</h2><div id="settingsBody"></div></div></div>
+<div id="ytExp" class="overlay hidden"><div class="dialog"><h2>Xác nhận lại kết nối YouTube</h2>
+  <p>Quyền đọc kênh YouTube của app đã hết hạn. Google chỉ giữ quyền này 7 ngày khi dự án Google Cloud của bạn còn ở chế độ Testing.</p>
+  <p>Bấm <b>Kết nối lại</b>: trình duyệt mở trang Google, bạn chọn kênh rồi bấm Cho phép. App vẫn chỉ đọc, không đăng, không sửa, không xoá gì.</p>
+  <p class="small muted">Muốn khỏi phải xác nhận mỗi tuần: xem mục 13 trong HUONG-DAN.txt (Publish app).</p>
+  <div class="row"><button class="primary" data-act="ytReconnect">Kết nối lại</button><button data-act="ytLater">Để sau</button></div></div></div>
+<div id="toast" class="toast hidden"></div>
+<script src="/app.js"></script>
+</body>
+</html>
