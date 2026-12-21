@@ -278,7 +278,7 @@ A small Windows app (Rust) for tracking progress on re-cutting PewPew's livestre
 
 Download: [PewPew Tracker releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true), file `PewPewTracker-windows-x64.zip`. Full guide (Vietnamese): [the pewpew-tracker branch README](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) and [HUONG-DAN](https://github.com/Friendzoner49/youtube-chat-overlay/blob/pewpew-tracker/docs/HUONG-DAN.txt). Source: the [`pewpew-tracker`](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) branch, kept apart from ChatOverlay's code.
 
-**Release note:** ChatOverlay releases use tags like `v1.3.1` (built and published by GitHub Actions). Tracker releases use tags like `tracker-v0.2.23` pointing at the `pewpew-tracker` branch, with the zip attached by hand, and **"Set as the latest release" unticked** so ChatOverlay's "latest" download links above keep working.
+**Release note:** ChatOverlay releases use tags like `v1.3.1` (built and published by GitHub Actions). Tracker releases use tags like `tracker-v…` on the `pewpew-tracker` branch: open the **Actions** tab, pick **PewPew Tracker release** and press **Run workflow**. GitHub builds the Windows package and creates the release with the zip, never marked latest, so ChatOverlay's "latest" download links above keep working.
 
 ## License
 

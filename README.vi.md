@@ -272,7 +272,7 @@ App Windows nhỏ (viết bằng Rust) giúp theo dõi tiến độ cắt lại 
 
 Tải: [các bản phát hành của PewPew Tracker](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true), tệp `PewPewTracker-windows-x64.zip`. Hướng dẫn đầy đủ: [README của nhánh pewpew-tracker](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) và [HUONG-DAN](https://github.com/Friendzoner49/youtube-chat-overlay/blob/pewpew-tracker/docs/HUONG-DAN.txt). Mã nguồn ở nhánh [`pewpew-tracker`](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker), tách riêng khỏi mã ChatOverlay.
 
-**Ghi chú phát hành:** bản của ChatOverlay dùng thẻ `v1.3.1` (GitHub Actions tự dựng và phát hành). Bản của Tracker dùng thẻ `tracker-v0.2.23` trỏ vào nhánh `pewpew-tracker`, đính kèm tay tệp zip, và **bỏ tick "Set as the latest release"** để các link tải "bản mới nhất" của ChatOverlay ở trên vẫn đúng.
+**Ghi chú phát hành:** bản của ChatOverlay dùng thẻ `v1.3.1` (GitHub Actions tự dựng và phát hành). Bản của Tracker dùng thẻ `tracker-v…` trỏ vào nhánh `pewpew-tracker`: vào tab **Actions**, chọn **PewPew Tracker release**, bấm **Run workflow**. GitHub tự dựng gói Windows, tạo bản phát hành kèm tệp zip, và không đặt bản đó làm "latest" để các link tải "bản mới nhất" của ChatOverlay ở trên vẫn đúng.
 
 ## Giấy phép
 
