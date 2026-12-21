@@ -89,3 +89,18 @@ jobs:
             --title "PewPew Tracker $v" \
             --notes-file notes.md \
             --latest=false
+
+      # Link tải cố định cho README: bản "tracker-latest" (đánh dấu pre-release) luôn giữ gói mới nhất.
+      # Bộ cập nhật của Tracker bỏ qua bản này (không phải thẻ tracker-v…, lại là pre-release);
+      # "latest" của GitHub cũng bỏ qua pre-release, nên link tải của ChatOverlay không đổi.
+      # Fixed download link for the README: the "tracker-latest" pre-release always holds the newest package.
+      - name: Refresh tracker-latest download link
+        run: |
+          v="${{ steps.v.outputs.version }}"
+          gh release delete tracker-latest --cleanup-tag --yes 2>/dev/null || true
+          gh release create tracker-latest PewPewTracker-windows-x64.zip \
+            --target pewpew-tracker \
+            --title "PewPew Tracker (link tải cố định, đang là $v)" \
+            --notes "Bản sao của tracker-v$v để README có link tải cố định. Ghi chú thay đổi xem ở bản tracker-v$v." \
+            --prerelease \
+            --latest=false

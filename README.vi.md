@@ -26,11 +26,11 @@
 
 Không cần cài Python. Giải nén rồi chạy.
 
-| Nền tảng | Tải | Dung lượng | Ghi chú |
-|---|---|---|---|
-| **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~36 MB | **Giải nén cả thư mục**, rồi chạy `ChatOverlay.exe`. Đã kèm sẵn FFmpeg |
-| **macOS** (Apple Silicon) | [**ChatOverlay-macos.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Cần FFmpeg (`brew install ffmpeg`). Chưa ký: xem [lần đầu mở trên macOS](#lần-đầu-mở-trên-macos) |
-| **PewPew Tracker** (Windows 10 / 11) | [**PewPewTracker-windows-x64.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true) | ~25 MB | Bản phát hành có thẻ `tracker-v…`. Xem [PewPew Tracker](#pewpew-tracker) |
+| Bấm để tải | Dung lượng | Ghi chú |
+|---|---|---|
+| [**Windows** 10 / 11 (64-bit)](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~36 MB | **Giải nén cả thư mục**, rồi chạy `ChatOverlay.exe`. Đã kèm sẵn FFmpeg |
+| [**macOS** (Apple Silicon)](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Cần FFmpeg (`brew install ffmpeg`). Chưa ký: xem [lần đầu mở trên macOS](#lần-đầu-mở-trên-macos) |
+| [**PewPew Tracker** (Windows 10 / 11)](https://github.com/Friendzoner49/youtube-chat-overlay/releases/download/tracker-latest/PewPewTracker-windows-x64.zip) | ~25 MB | App khác trong repo này. Xem [PewPew Tracker](#pewpew-tracker) |
 
 Mọi bản phát hành và ghi chú thay đổi: [Releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases). Các bản build do GitHub Actions tự tạo từ chính repo này.
 
@@ -270,7 +270,7 @@ App Windows nhỏ (viết bằng Rust) giúp theo dõi tiến độ cắt lại 
 - **Lịch trên web** (Cloudflare Pages, miễn phí) cho người tải hộ: nút **Mở Google Drive để tải lên** và **Mở trong ChatOverlay**.
 - **Tự cập nhật** từ trang Releases của repo này, đối chiếu SHA-256.
 
-Tải: [các bản phát hành của PewPew Tracker](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true), tệp `PewPewTracker-windows-x64.zip`. Hướng dẫn đầy đủ: [README của nhánh pewpew-tracker](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) và [HUONG-DAN](https://github.com/Friendzoner49/youtube-chat-overlay/blob/pewpew-tracker/docs/HUONG-DAN.txt). Mã nguồn ở nhánh [`pewpew-tracker`](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker), tách riêng khỏi mã ChatOverlay.
+Tải: [**PewPewTracker-windows-x64.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/download/tracker-latest/PewPewTracker-windows-x64.zip) (bản mới nhất; các bản cũ ở [đây](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true)). Hướng dẫn đầy đủ: [README của nhánh pewpew-tracker](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) và [HUONG-DAN](https://github.com/Friendzoner49/youtube-chat-overlay/blob/pewpew-tracker/docs/HUONG-DAN.txt). Mã nguồn ở nhánh [`pewpew-tracker`](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker), tách riêng khỏi mã ChatOverlay.
 
 **Ghi chú phát hành:** bản của ChatOverlay dùng thẻ `v1.3.1` (GitHub Actions tự dựng và phát hành). Bản của Tracker dùng thẻ `tracker-v…` trỏ vào nhánh `pewpew-tracker`: vào tab **Actions**, chọn **PewPew Tracker release**, bấm **Run workflow**. GitHub tự dựng gói Windows, tạo bản phát hành kèm tệp zip, và không đặt bản đó làm "latest" để các link tải "bản mới nhất" của ChatOverlay ở trên vẫn đúng.
 

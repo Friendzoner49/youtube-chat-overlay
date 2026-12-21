@@ -26,11 +26,11 @@
 
 No Python needed. Unzip and run.
 
-| Platform | Download | Size | Notes |
-|---|---|---|---|
-| **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~36 MB | **Unzip the whole folder**, then run `ChatOverlay.exe`. FFmpeg is included |
-| **macOS** (Apple Silicon) | [**ChatOverlay-macos.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Needs FFmpeg (`brew install ffmpeg`). Unsigned: see [first launch on macOS](#macos-first-launch) |
-| **PewPew Tracker** (Windows 10 / 11) | [**PewPewTracker-windows-x64.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true) | ~25 MB | Releases tagged `tracker-v…`. See [PewPew Tracker](#pewpew-tracker) |
+| Click to download | Size | Notes |
+|---|---|---|
+| [**Windows** 10 / 11 (64-bit)](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~36 MB | **Unzip the whole folder**, then run `ChatOverlay.exe`. FFmpeg is included |
+| [**macOS** (Apple Silicon)](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Needs FFmpeg (`brew install ffmpeg`). Unsigned: see [first launch on macOS](#macos-first-launch) |
+| [**PewPew Tracker** (Windows 10 / 11)](https://github.com/Friendzoner49/youtube-chat-overlay/releases/download/tracker-latest/PewPewTracker-windows-x64.zip) | ~25 MB | The other app in this repo. See [PewPew Tracker](#pewpew-tracker) |
 
 All releases and change notes: [Releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases). Builds are produced automatically by GitHub Actions from this repository.
 
@@ -276,7 +276,7 @@ A small Windows app (Rust) for tracking progress on re-cutting PewPew's livestre
 - **Web schedule** (Cloudflare Pages, free) for helpers, with **Open Google Drive to upload** and **Open in ChatOverlay** buttons.
 - **Self-update** from this repo's Releases, verified by SHA-256.
 
-Download: [PewPew Tracker releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true), file `PewPewTracker-windows-x64.zip`. Full guide (Vietnamese): [the pewpew-tracker branch README](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) and [HUONG-DAN](https://github.com/Friendzoner49/youtube-chat-overlay/blob/pewpew-tracker/docs/HUONG-DAN.txt). Source: the [`pewpew-tracker`](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) branch, kept apart from ChatOverlay's code.
+Download: [**PewPewTracker-windows-x64.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/download/tracker-latest/PewPewTracker-windows-x64.zip) (newest; older ones are [here](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true)). Full guide (Vietnamese): [the pewpew-tracker branch README](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) and [HUONG-DAN](https://github.com/Friendzoner49/youtube-chat-overlay/blob/pewpew-tracker/docs/HUONG-DAN.txt). Source: the [`pewpew-tracker`](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) branch, kept apart from ChatOverlay's code.
 
 **Release note:** ChatOverlay releases use tags like `v1.3.1` (built and published by GitHub Actions). Tracker releases use tags like `tracker-v…` on the `pewpew-tracker` branch: open the **Actions** tab, pick **PewPew Tracker release** and press **Run workflow**. GitHub builds the Windows package and creates the release with the zip, never marked latest, so ChatOverlay's "latest" download links above keep working.
 
