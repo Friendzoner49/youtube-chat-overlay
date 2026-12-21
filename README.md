@@ -16,9 +16,9 @@
 
 <p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
 
-> **This repo holds two apps.**
-> - **ChatOverlay** (this page): turns a live-chat replay into a transparent overlay video, and downloads YouTube videos.
-> - **[PewPew Tracker](pewpew-tracker/README.md)** (Vietnamese UI): a Windows app that tracks progress on cutting talkshow clips from PewPew's live streams, with a posting schedule and a web page for helpers. Its **Open in ChatOverlay** button pastes the link straight into ChatOverlay's Download video tab. See [PewPew Tracker](#pewpew-tracker) below.
+> **This repo holds two apps, one per branch.** Pick the app you need in the [Download](#download) table.
+> - **ChatOverlay** (`master` branch, this page): turns a live-chat replay into a transparent overlay video, and downloads YouTube videos.
+> - **[PewPew Tracker](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker)** (`pewpew-tracker` branch, Vietnamese UI): a Windows app that tracks progress on cutting talkshow clips from PewPew's live streams, with a posting schedule and a web page for helpers. Its **Open in ChatOverlay** button pastes the link straight into ChatOverlay's Download video tab. See [PewPew Tracker](#pewpew-tracker) below.
 
 <p align="center"><img src="docs/styles.png" alt="Three chat styles: text only, bubbles, panel"></p>
 
@@ -266,7 +266,7 @@ In testing, all eight output types had exactly the expected number of frames, an
 
 ## PewPew Tracker
 
-<p align="center"><img src="pewpew-tracker/docs/media/preview.gif" alt="PewPew Tracker preview (sample data)" width="720"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Friendzoner49/youtube-chat-overlay/pewpew-tracker/docs/media/preview.gif" alt="PewPew Tracker preview (sample data)" width="720"></p>
 
 A small Windows app (Rust) for tracking progress on re-cutting PewPew's livestream talkshows. Its interface is in Vietnamese. It is read-only: it never downloads videos, deletes files or changes anything on YouTube.
 
@@ -276,9 +276,9 @@ A small Windows app (Rust) for tracking progress on re-cutting PewPew's livestre
 - **Web schedule** (Cloudflare Pages, free) for helpers, with **Open Google Drive to upload** and **Open in ChatOverlay** buttons.
 - **Self-update** from this repo's Releases, verified by SHA-256.
 
-Download: [PewPew Tracker releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true), file `PewPewTracker-windows-x64.zip`. Full guide (Vietnamese): [pewpew-tracker/README.md](pewpew-tracker/README.md) and [HUONG-DAN](pewpew-tracker/docs/HUONG-DAN.txt). Source: [`pewpew-tracker/`](pewpew-tracker).
+Download: [PewPew Tracker releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true), file `PewPewTracker-windows-x64.zip`. Full guide (Vietnamese): [the pewpew-tracker branch README](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) and [HUONG-DAN](https://github.com/Friendzoner49/youtube-chat-overlay/blob/pewpew-tracker/docs/HUONG-DAN.txt). Source: the [`pewpew-tracker`](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) branch, kept apart from ChatOverlay's code.
 
-**Release note:** ChatOverlay releases use tags like `v1.3.1` (built and published by GitHub Actions). Tracker releases use tags like `tracker-v0.2.23`, with the zip attached by hand, and **"Set as the latest release" unticked** so ChatOverlay's "latest" download links above keep working.
+**Release note:** ChatOverlay releases use tags like `v1.3.1` (built and published by GitHub Actions). Tracker releases use tags like `tracker-v0.2.23` pointing at the `pewpew-tracker` branch, with the zip attached by hand, and **"Set as the latest release" unticked** so ChatOverlay's "latest" download links above keep working.
 
 ## License
 
