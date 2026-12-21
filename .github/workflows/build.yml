@@ -8,6 +8,7 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -72,7 +73,10 @@ jobs:
           path: ChatOverlay-windows.zip
 
   macos:
-    runs-on: macos-latest
+    # macos-latest vừa chuyển sang macOS 26 và nhiều lần không có máy (job bị huỷ sau 15 phút) -> ghim macos-15 (Apple Silicon)
+    # macos-latest moved to macOS 26 and often got no runner (job cancelled after 15 min) -> pin macos-15 (Apple Silicon)
+    runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -97,23 +101,39 @@ jobs:
           name: ChatOverlay-macos
           path: ChatOverlay-macos.zip
 
+  # Bản Windows phát hành ngay khi dựng xong; bản macOS thêm vào sau, không bao giờ chặn bản Windows.
+  # Máy macOS không có thì chạy lại job macos ("Re-run failed jobs"): file macOS sẽ tự được thêm vào bản phát hành.
+  # Windows is released as soon as it builds; macOS is added afterwards and never holds Windows back.
+  # If no macOS runner was available, re-run the failed macos job and its file is attached to the release.
   release:
-    needs: [windows, macos]
-    # Phát hành ngay khi bản Windows dựng xong, kể cả khi máy dựng macOS bị kẹt hoặc hỏng (macOS chỉ là thêm)
-    # Release as soon as the Windows build succeeds, even if the macOS runner is stuck or fails (macOS is optional)
-    if: ${{ always() && startsWith(github.ref, 'refs/tags/') && needs.windows.result == 'success' }}
+    needs: windows
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
+          name: ChatOverlay-windows
           path: artifacts
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            artifacts/ChatOverlay-windows/ChatOverlay-windows.zip
-            artifacts/ChatOverlay-macos/ChatOverlay-macos.zip
-          fail_on_unmatched_files: false
+          files: artifacts/ChatOverlay-windows.zip
           generate_release_notes: true
+
+  release-macos:
+    needs: [macos, release]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ChatOverlay-macos
+          path: artifacts
+      - name: Add the macOS build to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/ChatOverlay-macos.zip
