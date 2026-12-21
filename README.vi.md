@@ -28,7 +28,7 @@ Không cần cài Python. Giải nén rồi chạy.
 
 | Nền tảng | Tải | Dung lượng | Ghi chú |
 |---|---|---|---|
-| **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~90 MB | **Giải nén cả thư mục**, rồi chạy `ChatOverlay.exe`. Đã kèm sẵn FFmpeg |
+| **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~36 MB | **Giải nén cả thư mục**, rồi chạy `ChatOverlay.exe`. Đã kèm sẵn FFmpeg |
 | **macOS** (Apple Silicon) | [**ChatOverlay-macos.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Cần FFmpeg (`brew install ffmpeg`). Chưa ký: xem [lần đầu mở trên macOS](#lần-đầu-mở-trên-macos) |
 | **PewPew Tracker** (Windows 10 / 11) | [**PewPewTracker-windows-x64.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true) | ~25 MB | Bản phát hành có thẻ `tracker-v…`. Xem [PewPew Tracker](#pewpew-tracker) |
 
@@ -279,7 +279,7 @@ Tải: [các bản phát hành của PewPew Tracker](https://github.com/Friendzo
 [MIT](LICENSE).
 
 Thành phần bên thứ ba:
-- [FFmpeg](https://ffmpeg.org/legal.html) (bản GPL của [BtbN](https://github.com/BtbN/FFmpeg-Builds)): đóng gói kèm nguyên vẹn trong zip Windows (`ffmpeg\LICENSE.txt`); trên macOS **không** đóng gói, cài riêng.
+- [FFmpeg](https://ffmpeg.org/legal.html) (GPL, kèm x264, libvpx, dav1d, libvpl): zip Windows kèm bản chỉ có phần app dùng, build bằng `ffmpeg-build/build_ffmpeg.sh` từ mã nguồn FFmpeg không sửa (`ffmpeg\README.txt` ghi cấu hình và nguồn, giấy phép ở `ffmpeg\LICENSE.txt` và `ffmpeg\licenses`); trên macOS **không** đóng gói, cài riêng.
 - [Pillow](https://github.com/python-pillow/Pillow/blob/main/LICENSE) (MIT-CMU) và [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE) (Unlicense): đóng gói sẵn trong các bản phát hành.
 
 Khi đăng nội dung chat, hãy tôn trọng điều khoản của YouTube và quyền riêng tư của người xem.

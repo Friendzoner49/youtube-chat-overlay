@@ -28,7 +28,7 @@ No Python needed. Unzip and run.
 
 | Platform | Download | Size | Notes |
 |---|---|---|---|
-| **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~90 MB | **Unzip the whole folder**, then run `ChatOverlay.exe`. FFmpeg is included |
+| **Windows** 10 / 11 (64-bit) | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~36 MB | **Unzip the whole folder**, then run `ChatOverlay.exe`. FFmpeg is included |
 | **macOS** (Apple Silicon) | [**ChatOverlay-macos.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Needs FFmpeg (`brew install ffmpeg`). Unsigned: see [first launch on macOS](#macos-first-launch) |
 | **PewPew Tracker** (Windows 10 / 11) | [**PewPewTracker-windows-x64.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true) | ~25 MB | Releases tagged `tracker-v…`. See [PewPew Tracker](#pewpew-tracker) |
 
@@ -285,7 +285,7 @@ Download: [PewPew Tracker releases](https://github.com/Friendzoner49/youtube-cha
 [MIT](LICENSE).
 
 Third-party components:
-- [FFmpeg](https://ffmpeg.org/legal.html) (GPL build by [BtbN](https://github.com/BtbN/FFmpeg-Builds)): bundled unmodified in the Windows zip (`ffmpeg\LICENSE.txt`); **not** bundled on macOS, installed separately.
+- [FFmpeg](https://ffmpeg.org/legal.html) (GPL, with x264, libvpx, dav1d, libvpl): the Windows zip bundles a build with only the parts the app uses, made by `ffmpeg-build/build_ffmpeg.sh` from unmodified FFmpeg sources (`ffmpeg\README.txt` lists the configuration and sources, licences in `ffmpeg\LICENSE.txt` and `ffmpeg\licenses`); **not** bundled on macOS, installed separately.
 - [Pillow](https://github.com/python-pillow/Pillow/blob/main/LICENSE) (MIT-CMU) and [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE) (Unlicense): bundled in the release builds.
 
 Please respect YouTube's Terms of Service and the privacy of your viewers when publishing chat content.
