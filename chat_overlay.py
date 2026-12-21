@@ -48,7 +48,7 @@ except ImportError:
 APP_TITLE = "YouTube Live Chat → Video Overlay"
 # Số phiên bản phải khớp tag phát hành (vX.Y.Z); GitHub Actions kiểm tra trước khi phát hành.
 # Must match the release tag (vX.Y.Z); GitHub Actions checks it before releasing.
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.3.1"
 APP_REPO = "Friendzoner49/youtube-chat-overlay"
 APP_RELEASES = f"https://github.com/{APP_REPO}/releases/latest"
 RESAMPLE = getattr(Image, "Resampling", Image).LANCZOS
@@ -255,6 +255,8 @@ STRINGS = {
                 "AV1, then VP9 (converted to H.264 _final.mp4 for DaVinci/Premiere), then H.264. Audio only gives the original m4a, not re-encoded. "
                 "Pick '… + chat' to also get the live chat under the same name; the Chat overlay tab is filled in."),
     "gv_go": ("▶ Tải video", "▶ Download video"),
+    "lk_got": ("Đã nhận link từ trang lịch: {u}. Bấm \"▶ Tải video\" để tải.",
+               "Got a link from the schedule page: {u}. Press \"▶ Download video\" to start."),
     "gv_dir": ("Thư mục lưu video (trống = Downloads)", "Video folder (blank = Downloads)"),
     "gv_maxh": ("Độ phân giải tối đa", "Max resolution"),
     "gv_del": ("Xoá file VP9 gốc sau khi đổi xong (giữ lại mỗi file _final.mp4)",
@@ -1718,6 +1720,142 @@ def _native_app_data_dir():
 
 def _relay_info_path():
     return os.path.join(_native_app_data_dir(), "relay.json")
+
+
+# Mở link từ trang web: trang lịch (PewPew Tracker) có nút mở địa chỉ chatoverlay://download?url=<link YouTube>.
+# Windows chạy app với địa chỉ đó; nếu app đang mở thì chuyển link sang cửa sổ đang mở (qua cổng TCP cục bộ
+# ghi trong link.json), không thì mở app mới. App chỉ điền link vào tab Tải video, KHÔNG tự bắt đầu tải.
+# Open links from a web page: the schedule page (PewPew Tracker) has a button that opens
+# chatoverlay://download?url=<YouTube link>. Windows runs the app with that address; if the app is already
+# open the link is handed to that window (local TCP port from link.json), else a new window opens.
+# The app only fills the link into the Download video tab, it never starts a download by itself.
+LINK_SCHEME = "chatoverlay"
+_YT_LINK = re.compile(r"^https://(?:(?:www|m)\.)?(?:youtube\.com/(?:watch\?v=|live/|shorts/)|youtu\.be/)"
+                      r"[A-Za-z0-9_-]{11}(?:[?&#][^\s\"'<>]*)?$")
+
+
+def _link_info_path():
+    return os.path.join(_native_app_data_dir(), "link.json")
+
+
+def link_from_uri(uri):
+    """chatoverlay://download?url=<link YouTube> -> link YouTube, hoặc "" nếu không hợp lệ.
+    chatoverlay://download?url=<YouTube link> -> the YouTube link, or "" if it isn't valid."""
+    try:
+        from urllib.parse import urlsplit, parse_qs
+        u = urlsplit((uri or "").strip())
+        if u.scheme.lower() != LINK_SCHEME or (u.netloc or "").lower() != "download":
+            return ""
+        url = (parse_qs(u.query).get("url") or [""])[0].strip()
+    except Exception:
+        return ""
+    return url if len(url) < 300 and _YT_LINK.match(url) else ""
+
+
+def register_link_protocol():
+    """Đăng ký địa chỉ chatoverlay:// cho người dùng hiện tại (HKCU, không cần quyền admin), chỉ Windows.
+    Gọi mỗi lần mở GUI để tự sửa nếu di chuyển thư mục app. Registers the chatoverlay:// address for the
+    current user (HKCU, no admin needed), Windows only. Called on every GUI start so it self-heals."""
+    if os.name != "nt":
+        return
+    try:
+        import winreg
+        if FROZEN:
+            cmd = '"%s" "%%1"' % sys.executable
+        else:
+            pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+            if not os.path.isfile(pyw):
+                pyw = sys.executable
+            cmd = '"%s" "%s" "%%1"' % (pyw, os.path.abspath(__file__))
+        base = r"Software\Classes" + "\\" + LINK_SCHEME
+        key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, base)
+        winreg.SetValueEx(key, "", 0, winreg.REG_SZ, "URL:ChatOverlay")
+        winreg.SetValueEx(key, "URL Protocol", 0, winreg.REG_SZ, "")
+        winreg.CloseKey(key)
+        key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, base + r"\shell\open\command")
+        winreg.SetValueEx(key, "", 0, winreg.REG_SZ, cmd)
+        winreg.CloseKey(key)
+    except Exception:
+        pass
+
+
+def send_link_to_running(url):
+    """Đưa link sang cửa sổ app đang mở. True nếu cửa sổ đó nhận. Hands the link to an open app window."""
+    import socket
+    try:
+        with open(_link_info_path(), "r", encoding="utf-8") as f:
+            info = json.load(f)
+        port, token = int(info["port"]), str(info["token"])
+        with socket.create_connection(("127.0.0.1", port), timeout=3) as c:
+            c.sendall((json.dumps({"token": token, "url": url}) + "\n").encode("utf-8"))
+            c.settimeout(3)
+            return c.recv(16).startswith(b"ok")
+    except Exception:
+        return False
+
+
+def start_link_listener(on_link):
+    """Mở cổng TCP cục bộ cho cửa sổ GUI, ghi {port, token} vào link.json. on_link(url) chạy ở luồng phụ.
+    Trả về hàm dọn dẹp. Opens a local TCP port for the GUI window and writes {port, token} to link.json.
+    on_link(url) runs on a worker thread. Returns a cleanup function."""
+    import secrets
+    import socket
+    token = secrets.token_hex(16)
+    try:
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(4)
+        path = _link_info_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"port": srv.getsockname()[1], "token": token, "pid": os.getpid()}, f)
+    except Exception:
+        return lambda: None
+
+    def serve():
+        import hmac
+        while True:
+            try:
+                c, _ = srv.accept()
+            except OSError:
+                return
+            try:
+                c.settimeout(3)
+                data = b""
+                while b"\n" not in data and len(data) < 4096:
+                    part = c.recv(1024)
+                    if not part:
+                        break
+                    data += part
+                msg = json.loads(data.split(b"\n")[0].decode("utf-8"))
+                url = str(msg.get("url", ""))
+                if hmac.compare_digest(str(msg.get("token", "")), token) and len(url) < 300 and _YT_LINK.match(url):
+                    on_link(url)
+                    c.sendall(b"ok\n")
+                else:
+                    c.sendall(b"no\n")
+            except Exception:
+                pass
+            finally:
+                try:
+                    c.close()
+                except Exception:
+                    pass
+
+    threading.Thread(target=serve, daemon=True).start()
+
+    def stop():
+        try:
+            srv.close()
+        except Exception:
+            pass
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                if json.load(f).get("token") == token:
+                    os.remove(path)
+        except Exception:
+            pass
+    return stop
 
 
 def _native_host_manifest_path():
@@ -3851,7 +3989,7 @@ class _TaskbarProgress:
             pass
 
 
-def launch_gui():
+def launch_gui(initial_url=""):
     try:
         import queue
         import tkinter as tk
@@ -3863,6 +4001,7 @@ def launch_gui():
     st = load_settings()
     set_lang(st.get("lang") or detect_lang())
     register_native_host()   # tự đăng ký lại mỗi lần mở, tự sửa nếu đã di chuyển thư mục app
+    register_link_protocol() # địa chỉ chatoverlay:// cho nút "Mở trong ChatOverlay" trên trang lịch
     if os.name == "nt":      # taskbar hiện logo của app thay vì logo Python / own taskbar icon instead of Python's
         try:
             import ctypes
@@ -4529,9 +4668,41 @@ def launch_gui():
             pass
         root.after(100, poll)
 
+    link_q = queue.Queue()
+    stop_link = start_link_listener(link_q.put)
+
+    def take_link(url):
+        """Điền link vào tab Tải video, chuyển sang tab đó và đưa cửa sổ lên trước (không tự tải).
+        Fill the link into the Download video tab, switch to it and bring the window forward (no auto download)."""
+        vurl.set(url)
+        try:
+            W["nb"].select(1)
+        except Exception:
+            pass
+        try:
+            if root.state() == "iconic":
+                root.deiconify()
+            root.lift()
+            root.attributes("-topmost", True)
+            root.after(400, lambda: root.attributes("-topmost", False))
+            root.focus_force()
+        except Exception:
+            pass
+        status.set(T("lk_got", u=url))
+        add_log(T("lk_got", u=url))
+
+    def poll_link():
+        try:
+            while True:
+                take_link(link_q.get_nowait())
+        except queue.Empty:
+            pass
+        root.after(300, poll_link)
+
     def on_close():
         save()
         cancel_ev.set()
+        stop_link()
         root.destroy()
 
     def report(exc, val, tb):
@@ -4553,6 +4724,9 @@ def launch_gui():
     if time.time() - app_checked[0] > APP_CHECK_HOURS * 3600:
         start_app_check(False)     # tự kiểm tra bản mới của app (tối đa 1 lần/ngày) / auto app check, at most daily
     start_ytdlp_check(False)       # luôn đọc số phiên bản; chỉ hỏi cập nhật nếu đã quá 7 ngày / always read the version; ask only after 7 days
+    poll_link()
+    if initial_url:                # mở từ nút trên trang lịch / opened from the schedule page button
+        root.after(200, lambda: take_link(initial_url))
     root.mainloop()
 
 
@@ -4564,6 +4738,12 @@ def main(argv=None):
         except Exception:
             pass
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0].lower().startswith(LINK_SCHEME + ":"):
+        url = link_from_uri(argv[0])     # link sai thì chỉ mở app / an invalid link just opens the app
+        if url and send_link_to_running(url):
+            return
+        launch_gui(url)
+        return
     if not argv or argv == ["--gui"]:
         launch_gui()
         return

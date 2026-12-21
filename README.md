@@ -89,6 +89,12 @@ Two more choices fetch everything in one go: *Video + audio (merged) + chat*, an
 
 HDR streams are avoided whenever an SDR version exists; DRM-protected streams are skipped. Age-restricted or members-only videos use the same `cookies.txt` as the chat download.
 
+### Opening links from a web page (chatoverlay://)
+
+Since 1.3.1, the PewPew Tracker schedule page has an **Open in ChatOverlay** button next to each video to download. Clicking it opens ChatOverlay (or brings the open window forward) with the link already pasted in the Download video tab; you only press **Download video**. The app never starts a download by itself and only accepts YouTube links.
+
+On every start the Windows build registers the `chatoverlay://` address for the current Windows user (`HKEY_CURRENT_USER\Software\Classes\chatoverlay`, no admin rights needed), so open the app once before using the button. The first time, the browser asks whether to open ChatOverlay: choose Open. Other web pages can call this address too, but it only fills one YouTube link into the field and does nothing else.
+
 ### Updating the app
 
 The app checks this repository's GitHub Releases for a newer version of itself when it starts (at most once a day); the **Check for updates** button at the top does it any time, and the current version is shown next to it. On Windows (the `.exe` build) it asks first, then downloads `ChatOverlay-windows.zip`, verifies it against the SHA-256 checksum GitHub records for that file, closes, swaps its files and reopens. `settings.json`, `work/`, `fonts/`, `yt-dlp-update/` and `cookies.txt` are kept; if anything goes wrong the old version is put back and the details are in `update.log` next to `ChatOverlay.exe`. Running from a git clone, it offers `git pull`. On macOS it opens the release page.

@@ -89,6 +89,12 @@ Thêm hai lựa chọn tải trọn bộ một lần: *Hình + tiếng (ghép l�
 
 Bản HDR được tránh khi có bản SDR; bản có DRM bị bỏ qua. Video giới hạn tuổi / dành cho hội viên dùng chung `cookies.txt` với phần tải chat.
 
+### Mở link từ trang web (chatoverlay://)
+
+Từ bản 1.3.1, trang lịch của PewPew Tracker có nút **Mở trong ChatOverlay** cạnh mỗi video cần tải. Bấm nút đó thì ChatOverlay mở ra (hoặc cửa sổ đang mở được đưa lên trước), link được dán sẵn vào tab Tải video, bạn chỉ cần bấm **Tải video**. App không tự bắt đầu tải, và chỉ nhận link YouTube.
+
+Mỗi lần mở, bản Windows tự đăng ký địa chỉ `chatoverlay://` cho tài khoản Windows hiện tại (khoá `HKEY_CURRENT_USER\Software\Classes\chatoverlay`, không cần quyền admin), nên hãy mở app một lần trước khi dùng nút. Lần đầu trình duyệt hỏi có mở ChatOverlay không: bấm Mở. Trang web khác cũng có thể gọi địa chỉ này, nhưng nó chỉ điền một link YouTube vào ô và không làm gì thêm.
+
 ### Cập nhật app
 
 Mỗi lần mở (tối đa 1 lần/ngày), app xem trang Releases của repo này có bản mới không; nút **Kiểm tra bản mới** ở trên cùng dùng được bất cứ lúc nào, cạnh đó là số phiên bản đang dùng. Bản Windows (`.exe`): app hỏi trước, rồi tải `ChatOverlay-windows.zip`, đối chiếu mã SHA-256 mà GitHub ghi cho file đó, tự đóng, thay file và mở lại. `settings.json`, `work/`, `fonts/`, `yt-dlp-update/` và `cookies.txt` được giữ nguyên; có lỗi thì bản cũ được trả lại, chi tiết trong `update.log` cạnh `ChatOverlay.exe`. Chạy từ bản git clone thì app đề nghị `git pull`. Trên macOS app mở trang tải bản mới.
