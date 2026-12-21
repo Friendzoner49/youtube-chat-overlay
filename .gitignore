@@ -12,6 +12,8 @@ fonts/
 ffmpeg.exe
 ffprobe.exe
 ffmpeg/
+ffmpeg-src/
+ffmpeg-min/
 
 # rendered outputs & downloaded chats
 *.mov

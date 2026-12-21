@@ -20,12 +20,49 @@ jobs:
           $v = python -c "import ast,sys; t=ast.parse(open('chat_overlay.py',encoding='utf-8').read()); print(next(n.value.value for n in t.body if isinstance(n,ast.Assign) and getattr(n.targets[0],'id','')=='APP_VERSION'))"
           if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} does not match APP_VERSION $v in chat_overlay.py" }
       - run: pip install -r requirements.txt pyinstaller
-      - run: python build_exe.py --bundle-ffmpeg
+      # FFmpeg tối giản (~30 MB thay vì ~200 MB): chỉ build lại khi ffmpeg-build/build_ffmpeg.sh đổi
+      # Minimal FFmpeg (~30 MB instead of ~200 MB): rebuilt only when ffmpeg-build/build_ffmpeg.sh changes
+      - name: Cache minimal FFmpeg
+        id: ffcache
+        uses: actions/cache@v4
+        with:
+          path: ffmpeg-min
+          key: ffmpeg-min-win64-${{ hashFiles('ffmpeg-build/build_ffmpeg.sh') }}
+      - uses: msys2/setup-msys2@v2
+        if: steps.ffcache.outputs.cache-hit != 'true'
+        with:
+          msystem: UCRT64
+          update: true
+          install: git make diffutils
+          pacboy: >-
+            gcc:p nasm:p pkgconf:p zlib:p x264:p libvpx:p dav1d:p libvpl:p ffnvcodec-headers:p amf-headers:p
+      - name: Build minimal FFmpeg
+        if: steps.ffcache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: |
+          git clone --depth 1 --branch release/8.1 https://github.com/FFmpeg/FFmpeg ffmpeg-src
+          bash ffmpeg-build/build_ffmpeg.sh ffmpeg-src ffmpeg-min
+      - run: python build_exe.py --ffmpeg-dir ffmpeg-min
       - name: Check bundled FFmpeg runs
         shell: pwsh
         run: |
           ChatOverlay\ffmpeg\bin\ffmpeg.exe -version | Select-Object -First 1
           ChatOverlay\ffmpeg\bin\ffprobe.exe -version | Select-Object -First 1
+      # Chạy thật mọi kiểu xuất của app và các lệnh yt-dlp dùng; FFmpeg đầy đủ chỉ để tạo video thử
+      # Run every app export path and the commands yt-dlp uses; the full FFmpeg only makes test inputs
+      - name: Test the bundled FFmpeg
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          $urls = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-gpl-8.1.zip",
+                  "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
+          foreach ($u in $urls) { try { Invoke-WebRequest $u -OutFile ref.zip; break } catch { Write-Host "failed: $u" } }
+          Expand-Archive ref.zip ref
+          $ref = (Get-ChildItem ref -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName
+          python ffmpeg-build/test_ffmpeg.py ChatOverlay\ffmpeg\bin --ref $ref --net
+          if ($LASTEXITCODE -ne 0) { throw "FFmpeg tests failed" }
+          "{0:N1} MB" -f ((Get-ChildItem ChatOverlay -Recurse | Measure-Object Length -Sum).Sum / 1MB)
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path ChatOverlay -DestinationPath ChatOverlay-windows.zip

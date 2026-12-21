@@ -4,7 +4,8 @@ build_exe.py — đóng gói app thành ChatOverlay\\ChatOverlay.exe (bấm đú
 Build the app into ChatOverlay\\ChatOverlay.exe (double-click to run, no Python needed).
 
     python build_exe.py                  # ffmpeg dùng cái có trên máy / uses the ffmpeg on the machine
-    python build_exe.py --bundle-ffmpeg  # kèm sẵn ffmpeg trong ChatOverlay\\ffmpeg\\bin (bản phát hành) / ship ffmpeg inside (release)
+    python build_exe.py --bundle-ffmpeg  # kèm FFmpeg đầy đủ tải về (~200 MB) / ship a downloaded full FFmpeg (~200 MB)
+    python build_exe.py --ffmpeg-dir DIR # kèm FFmpeg tối giản (bản phát hành, xem ffmpeg-build/build_ffmpeg.sh) / minimal FFmpeg (release)
 
 - Cập nhật yt-dlp trước khi build (YouTube hay đổi, yt-dlp cần mới). Cần có sẵn Pillow và PyInstaller.
   Updates yt-dlp first (YouTube changes often, yt-dlp must be recent). Needs Pillow and PyInstaller installed.
@@ -139,6 +140,26 @@ def bundle_ffmpeg(dist, work):
     print("FFmpeg bundled:", dest, flush=True)
 
 
+def copy_ffmpeg(dist, src):
+    """Bản phát hành: chép FFmpeg tối giản đã build sẵn (ffmpeg-build/build_ffmpeg.sh) vào ChatOverlay\\ffmpeg.
+    Release build: copy the prebuilt minimal FFmpeg (ffmpeg-build/build_ffmpeg.sh) into ChatOverlay\\ffmpeg."""
+    dest = os.path.join(dist, "ffmpeg")
+    shutil.rmtree(dest, ignore_errors=True)
+    os.makedirs(os.path.join(dest, "bin"))
+    for f in os.listdir(os.path.join(src, "bin")):
+        if f.lower().endswith((".exe", ".dll")) or (os.name != "nt" and f in ("ffmpeg", "ffprobe")):
+            shutil.copy2(os.path.join(src, "bin", f), os.path.join(dest, "bin", f))
+    for f in ("LICENSE.txt", "README.txt"):
+        if os.path.isfile(os.path.join(src, f)):
+            shutil.copy2(os.path.join(src, f), os.path.join(dest, f))
+    if os.path.isdir(os.path.join(src, "licenses")):
+        shutil.copytree(os.path.join(src, "licenses"), os.path.join(dest, "licenses"))
+    for exe in ("ffmpeg", "ffprobe"):
+        if not os.path.isfile(os.path.join(dest, "bin", exe + (".exe" if os.name == "nt" else ""))):
+            raise SystemExit(f"{exe} missing from {src}")
+    print("FFmpeg copied:", dest, flush=True)
+
+
 def run(cmd, **kw):
     print(">", " ".join(cmd), flush=True)
     subprocess.run(cmd, check=True, **kw)
@@ -186,7 +207,9 @@ def main():
         shutil.copy2(src, dst)
     # Dữ liệu múi giờ của Tcl (~2 MB) app không dùng. / Tcl time-zone data (~2 MB) is unused by the app.
     shutil.rmtree(os.path.join(dist, "_internal", "_tcl_data", "tzdata"), ignore_errors=True)
-    if "--bundle-ffmpeg" in sys.argv:    # bản phát hành: kèm sẵn ffmpeg / release build: ship ffmpeg inside
+    if "--ffmpeg-dir" in sys.argv:       # bản phát hành: FFmpeg tối giản / release build: minimal FFmpeg
+        copy_ffmpeg(dist, os.path.abspath(sys.argv[sys.argv.index("--ffmpeg-dir") + 1]))
+    elif "--bundle-ffmpeg" in sys.argv:  # kèm FFmpeg đầy đủ (~200 MB) / ship the full FFmpeg (~200 MB)
         bundle_ffmpeg(dist, env["TMP"])
     set_folder_icon(dist)
     print("\nDONE / XONG:", os.path.join(dist, NAME + ".exe"))
