@@ -48,7 +48,7 @@ except ImportError:
 APP_TITLE = "YouTube Live Chat → Video Overlay"
 # Số phiên bản phải khớp tag phát hành (vX.Y.Z); GitHub Actions kiểm tra trước khi phát hành.
 # Must match the release tag (vX.Y.Z); GitHub Actions checks it before releasing.
-APP_VERSION = "1.3.1"
+APP_VERSION = "1.3.2"
 APP_REPO = "Friendzoner49/youtube-chat-overlay"
 APP_RELEASES = f"https://github.com/{APP_REPO}/releases/latest"
 RESAMPLE = getattr(Image, "Resampling", Image).LANCZOS
