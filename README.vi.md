@@ -94,6 +94,10 @@ Thêm hai lựa chọn tải trọn bộ một lần: *Hình + tiếng (ghép l�
 
 Bản HDR được tránh khi có bản SDR; bản có DRM bị bỏ qua. Video giới hạn tuổi / dành cho hội viên dùng chung `cookies.txt` với phần tải chat.
 
+### Tải tự động cho PewPew Tracker
+
+Từ bản 1.3.3, PewPew Tracker (cùng máy) có thể giao cho ChatOverlay những video bạn đã duyệt trong mục **Tải hôm nay**. Tracker ghi danh sách vào tệp `auto-queue.json` trong `%LOCALAPPDATA%\ChatOverlay`; khi cửa sổ ChatOverlay đang mở và không bận việc khác, app tải lần lượt từng video (hình, tiếng, chat) vào thư mục video nguồn của Tracker và ghi tiến độ vào `auto-status.json`. Video lỗi được thử lại một lần sau 10 phút; tắt tự tải trong Tracker thì ChatOverlay dừng video đang tải. Chỉ chương trình trên máy bạn mới ghi được tệp đó, nên trang web không thể tự bắt đầu tải; địa chỉ `chatoverlay://` vẫn chỉ điền link.
+
 ### Mở link từ trang web (chatoverlay://)
 
 Từ bản 1.3.1, trang lịch của PewPew Tracker có nút **Mở trong ChatOverlay** cạnh mỗi video cần tải. Bấm nút đó thì ChatOverlay mở ra (hoặc cửa sổ đang mở được đưa lên trước), link được dán sẵn vào tab Tải video, bạn chỉ cần bấm **Tải video**. App không tự bắt đầu tải, và chỉ nhận link YouTube.

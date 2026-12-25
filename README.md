@@ -94,6 +94,10 @@ Two more choices fetch everything in one go: *Video + audio (merged) + chat*, an
 
 HDR streams are avoided whenever an SDR version exists; DRM-protected streams are skipped. Age-restricted or members-only videos use the same `cookies.txt` as the chat download.
 
+### Automatic downloads for PewPew Tracker
+
+From 1.3.3, PewPew Tracker on the same PC can hand ChatOverlay the videos you approved in its **Tải hôm nay** list. Tracker writes the list to `auto-queue.json` in `%LOCALAPPDATA%\ChatOverlay`; while the ChatOverlay window is open and idle, it downloads them one by one (video, audio, chat) into Tracker's source folder and writes progress to `auto-status.json`. A failing video is retried once after 10 minutes; turning automatic download off in Tracker stops the current video. Only programs on your PC can write that file, so a web page can't start a download; the `chatoverlay://` address still only fills in a link.
+
 ### Opening links from a web page (chatoverlay://)
 
 Since 1.3.1, the PewPew Tracker schedule page has an **Open in ChatOverlay** button next to each video to download. Clicking it opens ChatOverlay (or brings the open window forward) with the link already pasted in the Download video tab; you only press **Download video**. The app never starts a download by itself and only accepts YouTube links.

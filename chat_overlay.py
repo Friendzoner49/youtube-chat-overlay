@@ -48,7 +48,7 @@ except ImportError:
 APP_TITLE = "YouTube Live Chat → Video Overlay"
 # Số phiên bản phải khớp tag phát hành (vX.Y.Z); GitHub Actions kiểm tra trước khi phát hành.
 # Must match the release tag (vX.Y.Z); GitHub Actions checks it before releasing.
-APP_VERSION = "1.3.2"
+APP_VERSION = "1.3.3"
 APP_REPO = "Friendzoner49/youtube-chat-overlay"
 APP_RELEASES = f"https://github.com/{APP_REPO}/releases/latest"
 RESAMPLE = getattr(Image, "Resampling", Image).LANCZOS
@@ -255,6 +255,11 @@ STRINGS = {
                 "AV1, then VP9 (converted to H.264 _final.mp4 for DaVinci/Premiere), then H.264. Audio only gives the original m4a, not re-encoded. "
                 "Pick '… + chat' to also get the live chat under the same name; the Chat overlay tab is filled in."),
     "gv_go": ("▶ Tải video", "▶ Download video"),
+    "ad_start": ("PewPew Tracker giao tải: {t}", "PewPew Tracker asked to download: {t}"),
+    "ad_done": ("Tải xong (theo PewPew Tracker): {t}", "Downloaded (for PewPew Tracker): {t}"),
+    "ad_fail": ("Tải không được (theo PewPew Tracker): {t}. {e}", "Download failed (for PewPew Tracker): {t}. {e}"),
+    "ad_stop": ("PewPew Tracker đã tắt tự tải: dừng video đang tải, phần đã tải giữ lại để lần sau tải tiếp.",
+                "PewPew Tracker turned automatic download off: stopped the current video; the part kept resumes next time."),
     "lk_got": ("Đã nhận link từ trang lịch: {u}. Bấm \"▶ Tải video\" để tải.",
                "Got a link from the schedule page: {u}. Press \"▶ Download video\" to start."),
     "gv_dir": ("Thư mục lưu video (trống = Downloads)", "Video folder (blank = Downloads)"),
@@ -3016,6 +3021,105 @@ class _ParFallback(Exception):
     pass
 
 
+# Tải tự động cho PewPew Tracker (cùng máy). Tracker ghi danh sách video bạn đã duyệt vào auto-queue.json trong thư
+# mục dữ liệu của app (%LOCALAPPDATA%\ChatOverlay). Chỉ chương trình chạy trên máy này mới ghi được thư mục đó, nên
+# trang web không thể tự bắt đầu tải (địa chỉ chatoverlay:// vẫn chỉ điền link). Khi cửa sổ app đang mở và rảnh,
+# app tải lần lượt từng video (hình + tiếng + chat) vào thư mục Tracker chỉ định, ghi tiến độ vào auto-status.json.
+# Video lỗi được thử lại tối đa 2 lần, cách nhau 10 phút; đóng app giữa chừng thì lần mở sau tải tiếp phần còn lại.
+# Automatic downloads for PewPew Tracker on the same PC. Tracker writes the videos you approved to auto-queue.json in
+# the app's data folder; only programs on this PC can write there, so a web page can't start a download. While the
+# window is open and idle, the app downloads them one by one into the folder Tracker gave, writing progress to
+# auto-status.json. A failing video is tried at most twice, 10 minutes apart; closing the app resumes next time.
+AUTO_MAX_TRIES = 2
+AUTO_RETRY_SEC = 600
+_AUTO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_auto_lock = threading.Lock()
+
+
+def _auto_path(name):
+    return os.path.join(_native_app_data_dir(), name)
+
+
+def _auto_write(name, data):
+    path = _auto_path(name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def auto_read_queue():
+    """Danh sách Tracker giao, đã kiểm tra: [{id, url, dir, title}], và cờ bật/tắt.
+    The validated list Tracker gave: [{id, url, dir, title}], plus the on/off flag."""
+    try:
+        with open(_auto_path("auto-queue.json"), "r", encoding="utf-8") as f:
+            q = json.load(f)
+    except Exception:
+        return False, []
+    if not isinstance(q, dict) or not q.get("enabled"):
+        return False, []
+    out = []
+    for it in (q.get("items") or [])[:50]:
+        if not isinstance(it, dict):
+            continue
+        vid, d = str(it.get("id", "")), str(it.get("dir", ""))
+        # link dựng lại từ mã video, không lấy nguyên chuỗi trong tệp / the link is rebuilt from the id
+        if not _AUTO_ID.match(vid) or not d or not os.path.isabs(d) or not os.path.isdir(d):
+            continue
+        try:
+            retry = int(it.get("retry") or 0)    # bạn bấm Thử lại trong Tracker / you pressed Retry in Tracker
+        except (TypeError, ValueError):
+            retry = 0
+        out.append({"id": vid, "url": "https://www.youtube.com/watch?v=" + vid, "dir": d,
+                    "title": str(it.get("title", ""))[:200] or vid, "retry": retry})
+    return True, out
+
+
+def auto_load_status():
+    try:
+        with open(_auto_path("auto-status.json"), "r", encoding="utf-8") as f:
+            st = json.load(f)
+        if isinstance(st, dict) and isinstance(st.get("items"), dict):
+            return st
+    except Exception:
+        pass
+    return {"items": {}}
+
+
+def auto_update(vid, **kw):
+    """Ghi trạng thái một video vào auto-status.json. / Record one video's state in auto-status.json."""
+    with _auto_lock:
+        st = auto_load_status()
+        cur = st["items"].get(vid) or {}
+        cur.update(kw)
+        cur["at"] = int(time.time())
+        st["items"][vid] = cur
+        st["at"] = int(time.time())
+        st["app"] = APP_VERSION
+        try:
+            _auto_write("auto-status.json", st)
+        except Exception:
+            pass
+        return cur
+
+
+def auto_next(items):
+    """Video tiếp theo cần tải, theo thứ tự Tracker giao. / The next video to download, in Tracker's order."""
+    st = auto_load_status()["items"]
+    now = time.time()
+    for it in items:
+        s = st.get(it["id"]) or {}
+        if s.get("state") in ("failed", "retry") and it.get("retry", 0) > s.get("at", 0):
+            return dict(it, fresh=True)          # thử lại từ đầu, đếm lại số lần / start over, reset the count
+        if s.get("state") in ("done", "failed"):
+            continue
+        if s.get("state") == "retry" and now - s.get("at", 0) < AUTO_RETRY_SEC:
+            continue
+        return it
+    return None
+
+
 def download_video(url, out_dir, max_h=0, delete_src=False, log=print, progress=None, cancel=None, work_dir="",
                    kind="both", list_only=False, cookie_dirs=()):
     """Tải video (AV1 hoặc VP9→H.264). Trả về đường dẫn file cuối.
@@ -4706,9 +4810,65 @@ def launch_gui(initial_url=""):
             pass
         root.after(300, poll_link)
 
+    auto = {"th": None, "cancel": threading.Event(), "id": ""}
+
+    def auto_tick():
+        """Mỗi 5 giây: tải video tiếp theo PewPew Tracker giao, khi app rảnh. / Every 5 s: next Tracker video, when idle."""
+        try:
+            enabled, items = auto_read_queue()
+            running = auto["th"] is not None and auto["th"].is_alive()
+            if running and (not enabled or auto["id"] not in {i["id"] for i in items}):
+                auto["cancel"].set()             # Tracker tắt hoặc bỏ video này / Tracker turned it off or dropped it
+                if not enabled:
+                    add_log(T("ad_stop"))
+            elif enabled and not running and not busy[0]:
+                it = auto_next(items)
+                if it:
+                    start_auto(it)
+        except Exception:
+            add_log(traceback.format_exc())
+        root.after(5000, auto_tick)
+
+    def start_auto(it):
+        ck_dirs = cookie_dirs()
+        max_h, work_dir = int(codes["maxh"]), paths["work"].get().strip()
+        kind = codes["vkind"] if codes["vkind"] in ("all", "all_sep") else "all"
+        cancel = threading.Event()
+        auto.update(cancel=cancel, id=it["id"])
+        tries = 0 if it.get("fresh") else (auto_load_status()["items"].get(it["id"]) or {}).get("tries", 0)
+        auto_update(it["id"], state="running", pct=0, title=it["title"], err="")
+        q.put(("log", T("ad_start", t=it["title"])))
+        last = [0.0]
+
+        def prog(ph, f):
+            if time.time() - last[0] > 2:
+                last[0] = time.time()
+                try:
+                    auto_update(it["id"], state="running", phase=str(ph), pct=round(float(f) * 100, 1))
+                except Exception:
+                    pass
+
+        def work():
+            try:
+                res = download_everything(it["url"], it["dir"], max_h, False, kind=kind, log=lambda s: q.put(("log", s)),
+                                          progress=prog, cancel=cancel, work_dir=work_dir, cookie_dirs=ck_dirs)
+                auto_update(it["id"], state="done", pct=100, files=[res.get(k) for k in ("video", "audio", "chat") if res.get(k)],
+                            chat_err=res.get("chat_err", ""))
+                q.put(("log", T("ad_done", t=it["title"])))
+            except Cancelled:
+                auto_update(it["id"], state="queued")
+            except Exception as e:
+                n = tries + 1
+                auto_update(it["id"], state="failed" if n >= AUTO_MAX_TRIES else "retry", tries=n, err=_short_err(e)[:300])
+                q.put(("log", T("ad_fail", t=it["title"], e=_short_err(e)[:300])))
+        th = threading.Thread(target=work, daemon=True)
+        auto["th"] = th
+        th.start()
+
     def on_close():
         save()
         cancel_ev.set()
+        auto["cancel"].set()
         stop_link()
         root.destroy()
 
@@ -4732,6 +4892,7 @@ def launch_gui(initial_url=""):
         start_app_check(False)     # tự kiểm tra bản mới của app (tối đa 1 lần/ngày) / auto app check, at most daily
     start_ytdlp_check(False)       # luôn đọc số phiên bản; chỉ hỏi cập nhật nếu đã quá 7 ngày / always read the version; ask only after 7 days
     poll_link()
+    root.after(3000, auto_tick)    # tải tự động cho PewPew Tracker / automatic downloads for PewPew Tracker
     if initial_url:                # mở từ nút trên trang lịch / opened from the schedule page button
         root.after(200, lambda: take_link(initial_url))
     root.mainloop()
