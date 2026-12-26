@@ -53,6 +53,7 @@ fn colors(ctx: &egui::Context) {
 pub fn b(s: impl Into<String>) -> RichText { RichText::new(s).family(FontFamily::Name("b".into())) }
 pub fn small(s: impl Into<String>) -> RichText { RichText::new(s).size(12.5).color(th().dim) }
 pub fn primary(s: impl Into<String>) -> egui::Button<'static> { egui::Button::new(b(s).color(Color32::WHITE)).fill(th().acc).stroke(Stroke::NONE) }
+pub fn modal(ctx: &egui::Context) -> egui::Frame { egui::Frame::popup(&ctx.style()).inner_margin(18) }
 pub fn card<R>(ui: &mut Ui, f: impl FnOnce(&mut Ui) -> R) -> R {
     egui::Frame::new().fill(th().card).stroke(Stroke::new(1.0_f32, th().line)).corner_radius(8).inner_margin(Margin::symmetric(14, 12)).show(ui, |ui| { ui.set_width(ui.available_width()); f(ui) }).inner
 }
@@ -60,7 +61,7 @@ pub fn card<R>(ui: &mut Ui, f: impl FnOnce(&mut Ui) -> R) -> R {
 pub fn pick(ui: &mut Ui, id: &str, key: &str, def: &str, l: &[(&str, String)], w: f32) {
     let cur = st::text(key, def);
     let name = l.iter().find(|x| x.0 == cur).or(l.first()).map(|x| x.1.clone()).unwrap_or_default();
-    egui::ComboBox::from_id_salt(id).selected_text(name).width(w).show_ui(ui, |ui| for (c, n) in l { if ui.selectable_label(*c == cur, n).clicked() { st::set(key, json!(c)); } });
+    egui::ComboBox::from_id_salt(id).selected_text(name).width(w).height(420.0).show_ui(ui, |ui| for (c, n) in l { if ui.selectable_label(*c == cur, n).clicked() { st::set(key, json!(c)); } });
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -124,7 +125,7 @@ impl App {
             }
             let e = self.edits.entry(key).or_insert_with(|| st::text(key, ""));
             let h = if key == "work_dir" { st::work() } else { downloads() }.to_string_lossy().into_owned();
-            if field(ui, e, h).lost_focus() { st::set(key, json!(e.trim())); }
+            if field(ui, e, RichText::new(h).color(th().dim)).lost_focus() { st::set(key, json!(e.trim())); }
         });
     }
     fn links(text: &mut String, ui: &mut Ui, h: &str) -> usize {
@@ -308,7 +309,7 @@ impl eframe::App for App {
         if run > 0 { ctx.request_repaint_after(std::time::Duration::from_millis(200)); } else { ctx.request_repaint_after(std::time::Duration::from_secs(1)); }
         if ctx.input(|i| i.viewport().close_requested()) && run > 0 && !self.really { ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose); self.ask_close = true; }
         if self.ask_close {
-            egui::Modal::new("close".into()).show(ctx, |ui| {
+            egui::Modal::new("close".into()).frame(modal(ctx)).show(ctx, |ui| {
                 ui.set_width(380.0);
                 ui.label(b(t!("Còn {run} việc đang chạy", "{run} items are still running")).size(16.0));
                 ui.label(t!("Đóng app thì các việc này dừng, phần đã tải được giữ lại để lần sau tải tiếp.", "Closing stops them. What was downloaded is kept and continues next time."));

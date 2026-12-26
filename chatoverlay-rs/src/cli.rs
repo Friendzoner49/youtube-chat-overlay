@@ -10,7 +10,7 @@ const HELP: &str = "ChatOverlay CHAT.live_chat.json|LINK [-o FILE] [--video FILE
   [--ignore-mismatch]
 ChatOverlay --subs LINK... [--out DIR] [--sub-lang vi]
 ChatOverlay --get LINK... [--kind both|video|audio|all|all_sep] [--max-height 1080] [--out DIR]
-ChatOverlay --version | --check-update";
+ChatOverlay --version | --check-update | --update";
 
 fn parse(a: &[String]) -> Result<(Opt, Option<f64>, String), String> {
     let (mut o, mut pv, mut dl) = (Opt::default(), None, st::text("download_dir", ""));
@@ -50,6 +50,16 @@ fn parse(a: &[String]) -> Result<(Opt, Option<f64>, String), String> {
     Ok((o, pv, dl))
 }
 pub fn main(a: &[String]) -> i32 {
+    if a[0] == "--check-update" || a[0] == "--update" {
+        use crate::update as up;
+        let r = up::latest().and_then(|r| {
+            if !up::newer(&r.tag) { println!("{}", t!("App {} đã là bản mới nhất.", "App {} is already the latest version."; util::VERSION)); return Ok(()); }
+            println!("{} -> {}  {}", util::VERSION, r.tag, r.page);
+            if a[0] == "--update" { up::install(&r, &Ctl::default(), &|_| {})?; println!("OK"); }
+            Ok(())
+        });
+        return match r { Ok(()) => 0, Err(e) => { println!("{} {e}", t!("LỖI:", "ERROR:")); 1 } };
+    }
     let (mut o, pv, dl) = match parse(a) { Ok(v) => v, Err(e) => { let help = matches!(e.as_str(), "-h" | "--help"); if !help { eprintln!("? {e}"); } println!("{HELP}"); return if help { 0 } else { 2 }; } };
     let last = Mutex::new(Instant::now());
     let ctl = Ctl::default();

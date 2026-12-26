@@ -142,9 +142,9 @@ impl ChatTab {
                 app.send(move || { let d = rfd::FileDialog::new().set_directory(dir);
                     Msg::File(which, match which { 0 => d.add_filter("Live chat", &["json"]).pick_file(), 1 => d.add_filter("Video", &["mp4", "mkv", "webm", "mov"]).pick_file(), _ => d.save_file() }) });
             }
-            let hint = match which { 0 => "….live_chat.json".into(), 1 => t!("để trống thì dùng khung 1920x1080", "blank uses a 1920x1080 frame"), _ => t!("trống = tự đặt tên cạnh file chat", "blank = named next to the chat file") };
+            let h: String = match which { 0 => "….live_chat.json".into(), 1 => t!("để trống thì dùng khung 1920x1080", "blank uses a 1920x1080 frame"), _ => t!("trống = tự đặt tên cạnh file chat", "blank = named next to the chat file") };
             let s = match which { 0 => &mut self.chat, 1 => &mut self.video, _ => &mut self.output };
-            field(ui, s, hint);
+            field(ui, s, hint(h));
         });
     }
     pub fn picked(&mut self, which: u8, p: PathBuf) { let s = p.to_string_lossy().into_owned(); match which { 0 => self.chat = s, 1 => self.video = s, _ => self.output = s } }
@@ -176,7 +176,7 @@ impl ChatTab {
                         self.url.clear();
                         note = Some((t!("Đang tải chat, xong sẽ tự điền vào ô File chat. Tiến độ ở tab Tải video.", "Downloading the chat; it fills the Chat file box when done. Progress is on the Download video tab."), 1));
                     }
-                    field(ui, &mut self.url, "https://www.youtube.com/watch?v=…".into());
+                    field(ui, &mut self.url, hint("https://www.youtube.com/watch?v=…"));
                 });
                 self.file(ui, t!("File chat", "Chat file"), 0, bus);
                 self.file(ui, t!("Video gốc (tuỳ chọn)", "Source video (optional)"), 1, bus);
@@ -192,7 +192,7 @@ impl ChatTab {
         });
         if let Some((w, mut o, preview)) = self.ask.take() {
             let mut keep = true;
-            egui::Modal::new("cap".into()).show(&ctx, |ui| {
+            egui::Modal::new("cap".into()).frame(modal(&ctx)).show(&ctx, |ui| {
                 ui.set_width(460.0);
                 ui.label(b(t!("File chat và video có vẻ không cùng một buổi live", "The chat and the video do not seem to be from the same stream")).size(16.0));
                 ui.label(&w);
@@ -290,6 +290,6 @@ pub fn row(ui: &mut Ui, label: String, f: impl FnOnce(&mut Ui)) {
         ui.with_layout(Layout::right_to_left(Align::Center), f);
     });
 }
-pub fn field(ui: &mut Ui, s: &mut String, h: String) -> egui::Response { ui.add(egui::TextEdit::singleline(s).hint_text(hint(h)).desired_width(ui.available_width()).margin(Margin::symmetric(8, 6))) }
+pub fn field(ui: &mut Ui, s: &mut String, h: RichText) -> egui::Response { ui.add(egui::TextEdit::singleline(s).hint_text(h).desired_width(ui.available_width()).margin(Margin::symmetric(8, 6))) }
 /// chữ mẫu trong ô trống: xám nhạt để không lẫn với chữ đã nhập
 pub fn hint(s: impl Into<String>) -> RichText { RichText::new(s).color(Color32::from_rgba_unmultiplied(th().off.r(), th().off.g(), th().off.b(), 190)) }

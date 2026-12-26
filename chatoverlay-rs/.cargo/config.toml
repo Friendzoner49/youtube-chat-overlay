@@ -1,0 +1,3 @@
+# libpng inside freetype-sys includes zlib.h without asking libz-sys where it is
+[env]
+CPATH = { value = "vendor/zlib", relative = true }

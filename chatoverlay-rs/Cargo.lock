@@ -517,6 +517,7 @@ dependencies = [
  "freetype-sys",
  "image",
  "libc",
+ "libz-sys",
  "md-5",
  "raw-window-handle",
  "regex",
