@@ -347,7 +347,7 @@ fn video(j: &Job) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 /// Dòng lệnh: chỉ tải live chat của một video, chờ tới khi xong / the CLI's chat-only download
-pub fn chat_only(vid: &str, dir: &Path) -> Result<PathBuf, String> { video(&Job::new(vid, "chat", dir.into(), 0, "", false)).map(|v| v[0].clone()) }
+pub fn chat_only(vid: &str, dir: &Path) -> Result<PathBuf, String> { work(&Job::new(vid, "chat", dir.into(), 0, "", false)).map(|v| v[0].clone()) }
 fn headers(f: &Value) -> Vec<(String, String)> {
     let mut h: Vec<(String, String)> = f["http_headers"].as_object().into_iter().flatten().filter(|(k, _)| !k.eq_ignore_ascii_case("accept-encoding") && !k.eq_ignore_ascii_case("cookie")).filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect();
     // máy chủ googlevideo không cần cookie YouTube, nên không gửi

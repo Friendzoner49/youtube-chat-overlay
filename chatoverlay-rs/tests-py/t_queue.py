@@ -3,7 +3,7 @@ import json,os,subprocess,sys,tempfile,time,urllib.request,socket,threading,shut
 HERE=os.path.dirname(os.path.abspath(__file__)); EXE=os.path.abspath(sys.argv[1])
 s=socket.socket(); s.bind(("127.0.0.1",0)); P=s.getsockname()[1]; s.close()
 F=subprocess.Popen([sys.executable,HERE+"/fake.py",str(P)]); time.sleep(.6)
-B=f"http://127.0.0.1:{P}"; T=tempfile.mkdtemp(); ok=bad=0
+B=f"http://127.0.0.1:{P}"; T=tempfile.mkdtemp(); ok=bad=0; import atexit; atexit.register(F.kill)
 def ctl(**k):
     r=urllib.request.Request(B+"/ctl",json.dumps(k).encode() if k else None,method="POST" if k else "GET"); return json.load(urllib.request.urlopen(r))
 CK="\n".join("\t".join((".youtube.com","TRUE","/","TRUE","0",a,b)) for a,b in dict(SAPISID="sapi/secret",LOGIN_INFO="li",SID="x").items())+"\n"
@@ -56,5 +56,5 @@ import fake; check("tep dung tung byte",len(d)==1 and hashlib.sha1(open(h+"/o/"+
 h=home(); ctl(mode=""); c,o=run(h,"--get",Y+"PUBLICvid01",CHAT_OVERLAY_TEST_FREE="400000000"); check("het cho","không đủ chỗ" in o and c==1,o)
 # 7. chi tai chat roi xuat khung chat tu link
 h=home(); ctl(mode=""); r=subprocess.run([h+"/bin/ChatOverlay",Y+"PUBLICvid01","--download-dir",h+"/c","--preview","1","--no-download","--size","640x360"],env=env(h),capture_output=True,text=True,timeout=60)
-f=os.listdir(h+"/c"); check("chi tai chat, khong tai video",any(x.endswith(".live_chat.json") for x in f) and not any(x.endswith((".mp4",".webm",".mkv")) for x in f),(f,r.stdout))
+f=os.listdir(h+"/c") if os.path.isdir(h+"/c") else []; check("chi tai chat, khong tai video",any(x.endswith(".live_chat.json") for x in f) and not any(x.endswith((".mp4",".webm",".mkv")) for x in f),(f,r.stdout))
 print(f"dat {ok}, hong {bad}"); F.kill(); shutil.rmtree(T,ignore_errors=True); sys.exit(bad>0)
