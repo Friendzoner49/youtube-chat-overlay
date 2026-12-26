@@ -34,7 +34,7 @@ impl Geometry {
 pub struct FontSet { pub reg: Data, pub bold: Data, pub emoji: Option<Data> }
 
 #[derive(Clone, Copy, PartialEq)]
-enum F { Reg, Bold, Small }
+enum F { Bold, Small }
 enum Tok { Space(f64), Gap(f64), Word(String, Rgba, f64), Img(Rc<Img>, i32, f64), Name(String, Rgba, f64, bool) }
 impl Tok {
     fn w(&self) -> f64 { match self { Tok::Space(w) | Tok::Gap(w) | Tok::Word(_, _, w) | Tok::Img(_, _, w) | Tok::Name(_, _, w, _) => *w } }
@@ -64,7 +64,7 @@ impl Renderer {
         Ok(Renderer { bold: f(&fonts.bold, g.fs)?, small: f(&fonts.reg, g.fs_small)?, reg, emoji, base_off, emoji_pad: pyround(g.fs as f64 * 0.08).max(1), pill_px: pyround(g.fs as f64 * 0.3).max(2),
             circle: big.resize(g.av, g.av), avatars: HashMap::new(), icons: HashMap::new(), emo: HashMap::new(), pics: HashMap::new(), o: o.clone(), g: g.clone(), assets })
     }
-    fn font(&mut self, f: F) -> &mut Font { match f { F::Reg => &mut self.reg, F::Bold => &mut self.bold, F::Small => &mut self.small } }
+    fn font(&mut self, f: F) -> &mut Font { match f { F::Bold => &mut self.bold, F::Small => &mut self.small } }
 
     // ---- ảnh nhỏ
     fn pic(&mut self, url: &str, px: i32) -> Option<Rc<Img>> {

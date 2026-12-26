@@ -67,8 +67,6 @@ pub fn log(s: impl Into<String>) {
     if n > 1000 { l.drain(..n - 1000); }
 }
 pub fn log_lines() -> Vec<String> { LOG.lock().unwrap().clone() }
-pub fn log_len() -> usize { LOG.lock().unwrap().len() }
-pub fn clear_log() { LOG.lock().unwrap().clear() }
 
 pub fn size(b: f64) -> String { if b >= 1e9 { format!("{:.1} GB", b / 1e9) } else { format!("{:.0} MB", b / 1e6) } }
 pub fn speed(b: f64) -> String {
@@ -149,7 +147,6 @@ pub fn utc_offset(t: i64) -> i64 {
         ((g.dwHighDateTime as i64) << 32 | g.dwLowDateTime as i64) / 10_000_000 - 11644473600 - t
     }
 }
-pub fn hms(s: f64) -> String { let s = s.max(0.0) as u64; if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) } }
 
 #[cfg(test)]
 mod tests {

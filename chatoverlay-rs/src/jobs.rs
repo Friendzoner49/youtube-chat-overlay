@@ -203,7 +203,7 @@ pub fn add_auto(vid: &str, title: &str, dir: &Path, tries: u32) {
     if g.iter().any(|j| j.auto && j.vid == vid && matches!(j.state, State::Wait | State::Run | State::Paused)) { return; }
     g.retain(|j| !(j.auto && j.vid == vid));
     let k = st::text("vkind", "all");
-    let mut j = Job::new(vid, if k == "all_sep" { "all_sep" } else { "all" }, dir.into(), st::text("maxh", "0").parse().unwrap_or(0), "", false);
+    let mut j = Job::new(vid, if k == "all_sep" { "all_sep" } else { "all" }, dir.into(), 0, "", false);
     (j.auto, j.title, j.tries) = (true, title.into(), tries);
     log(t!("App khác giao tải: {title}", "Another app asked to download: {title}"));
     g.push(j);

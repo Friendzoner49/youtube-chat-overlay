@@ -3,7 +3,8 @@ use crate::jobs::{self, Job, State};
 use crate::settings as st;
 use crate::theme::{self, th};
 use crate::util::*;
-use crate::{cookies, link, taskbar, ytdlp};
+use crate::chat_tab::{bar, field, hint, row, ChatTab};
+use crate::{cookies, link, taskbar, update, ytdlp};
 use eframe::egui::{self, Align, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Layout, Margin, RichText, Stroke, Ui, Vec2};
 use serde_json::json;
 use std::path::PathBuf;
@@ -31,11 +32,11 @@ fn colors(ctx: &egui::Context) {
     (v.panel_fill, v.window_fill, v.extreme_bg_color, v.faint_bg_color) = (t.bg, t.card, if t.dark { t.bg } else { t.card }, t.btn);
     v.override_text_color = Some(t.ink);
     v.selection.bg_fill = t.soft;
-    v.selection.stroke = Stroke::new(1.0, t.acc2);
+    v.selection.stroke = Stroke::new(1.0_f32, t.acc2);
     v.hyperlink_color = t.acc2;
-    v.window_stroke = Stroke::new(1.0, t.line2);
+    v.window_stroke = Stroke::new(1.0_f32, t.line2);
     for (w, bg, line) in [(&mut v.widgets.noninteractive, t.card, t.line), (&mut v.widgets.inactive, t.btn, t.line2), (&mut v.widgets.hovered, t.hover, t.acc2), (&mut v.widgets.active, t.hover, t.acc), (&mut v.widgets.open, t.btn, t.acc)] {
-        (w.bg_fill, w.weak_bg_fill, w.bg_stroke, w.fg_stroke, w.corner_radius, w.expansion) = (bg, bg, Stroke::new(1.0, line), Stroke::new(1.0, t.ink), r, 0.0);
+        (w.bg_fill, w.weak_bg_fill, w.bg_stroke, w.fg_stroke, w.corner_radius, w.expansion) = (bg, bg, Stroke::new(1.0_f32, line), Stroke::new(1.0_f32, t.ink), r, 0.0);
     }
     ctx.set_theme(if t.dark { egui::Theme::Dark } else { egui::Theme::Light });
     ctx.set_visuals(v);
@@ -49,17 +50,26 @@ fn colors(ctx: &egui::Context) {
         s.text_styles.insert(egui::TextStyle::Monospace, egui::FontId::monospace(12.5));
     });
 }
-fn b(s: impl Into<String>) -> RichText { RichText::new(s).family(FontFamily::Name("b".into())) }
-fn small(s: impl Into<String>) -> RichText { RichText::new(s).size(12.5).color(th().dim) }
-fn primary(s: impl Into<String>) -> egui::Button<'static> { egui::Button::new(b(s).color(Color32::WHITE)).fill(th().acc).stroke(Stroke::NONE) }
-fn card<R>(ui: &mut Ui, f: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::Frame::new().fill(th().card).stroke(Stroke::new(1.0, th().line)).corner_radius(8).inner_margin(Margin::symmetric(14, 12)).show(ui, |ui| { ui.set_width(ui.available_width()); f(ui) }).inner
+pub fn b(s: impl Into<String>) -> RichText { RichText::new(s).family(FontFamily::Name("b".into())) }
+pub fn small(s: impl Into<String>) -> RichText { RichText::new(s).size(12.5).color(th().dim) }
+pub fn primary(s: impl Into<String>) -> egui::Button<'static> { egui::Button::new(b(s).color(Color32::WHITE)).fill(th().acc).stroke(Stroke::NONE) }
+pub fn card<R>(ui: &mut Ui, f: impl FnOnce(&mut Ui) -> R) -> R {
+    egui::Frame::new().fill(th().card).stroke(Stroke::new(1.0_f32, th().line)).corner_radius(8).inner_margin(Margin::symmetric(14, 12)).show(ui, |ui| { ui.set_width(ui.available_width()); f(ui) }).inner
+}
+
+pub fn pick(ui: &mut Ui, id: &str, key: &str, def: &str, l: &[(&str, String)], w: f32) {
+    let cur = st::text(key, def);
+    let name = l.iter().find(|x| x.0 == cur).or(l.first()).map(|x| x.1.clone()).unwrap_or_default();
+    egui::ComboBox::from_id_salt(id).selected_text(name).width(w).show_ui(ui, |ui| for (c, n) in l { if ui.selectable_label(*c == cur, n).clicked() { st::set(key, json!(c)); } });
 }
 
 #[derive(PartialEq, Clone, Copy)]
-enum Tab { Subs, Video }
-enum Msg { Verdict(Result<String, String>), Yt(Option<String>), Link(String), Dir(&'static str, PathBuf), Cookies(Result<usize, String>) }
-struct App { tab: Tab, subs: String, urls: String, note: (String, u8), busy: bool, yt: String, tx: mpsc::Sender<Msg>, rx: mpsc::Receiver<Msg>, log_open: bool, front: u8, ask_close: bool, really: bool, edits: std::collections::HashMap<&'static str, String> }
+enum Tab { Chat, Subs, Video, Set }
+pub enum Msg { Verdict(Result<String, String>), Yt(Option<String>), Link(String), Dir(&'static str, PathBuf), Cookies(Result<usize, String>), File(u8, Option<PathBuf>), App(Result<update::Rel, String>, bool), AppDone(Result<(), String>), YtNew(Result<String, String>, bool), YtDone(Result<String, String>) }
+/// gửi kết quả của việc chạy nền về cửa sổ
+pub struct Bus { tx: mpsc::Sender<Msg>, ctx: egui::Context }
+impl Bus { pub fn send(&self, f: impl FnOnce() -> Msg + Send + 'static) { let (t, c) = (self.tx.clone(), self.ctx.clone()); std::thread::spawn(move || { let _ = t.send(f()); c.request_repaint(); }); } }
+struct App { tab: Tab, chat: ChatTab, bus: Bus, rel: Option<update::Rel>, yt_new: String, upd: Option<Arc<Mutex<f64>>>, subs: String, urls: String, note: (String, u8), busy: bool, yt: String, rx: mpsc::Receiver<Msg>, log_open: bool, front: u8, ask_close: bool, really: bool, edits: std::collections::HashMap<&'static str, String> }
 static FRAME: AtomicU8 = AtomicU8::new(0);
 
 pub fn run(url: Option<String>) {
@@ -87,43 +97,38 @@ impl App {
             link::register();
             let (t1, c1) = (t.lock().unwrap().clone(), c.clone());
             link::listen(move |u| { let _ = t1.send(Msg::Link(u)); c1.request_repaint(); });
-            let _ = t.lock().unwrap().send(Msg::Yt(ytdlp::version()));
-            c.request_repaint();
+            let send = |m| { let _ = t.lock().unwrap().send(m); c.request_repaint(); };
+            send(Msg::Yt(ytdlp::version()));
+            update::sweep();
+            let due = |k: &str, h: f64| now() as f64 - st::get(k).as_f64().unwrap_or(0.0) > h * 3600.0;
+            if due("app_checked", 20.0) { send(Msg::App(update::latest(), false)); }
+            if due("ytdlp_checked", 168.0) { send(Msg::YtNew(update::ytdlp_latest(), false)); }
         });
-        let mut a = App { tab: if st::text("tab", "subs") == "video" { Tab::Video } else { Tab::Subs }, subs: String::new(), urls: String::new(), note: Default::default(), busy: false, yt: String::new(), tx, rx, log_open: st::flag("log_open", false), front: 0, ask_close: false, really: false, edits: Default::default() };
+        let mut a = App { tab: match st::text("tab", "chat").as_str() { "video" => Tab::Video, "subs" => Tab::Subs, _ => Tab::Chat }, chat: ChatTab::new(), bus: Bus { tx: tx.clone(), ctx: cc.egui_ctx.clone() }, rel: None, yt_new: String::new(), upd: None, subs: String::new(), urls: String::new(), note: Default::default(), busy: false, yt: String::new(), rx, log_open: st::flag("log_open", false), front: 0, ask_close: false, really: false, edits: Default::default() };
         if let Some(u) = url { a.take_link(u); }
         a
     }
     fn take_link(&mut self, u: String) {
         self.tab = Tab::Video;
         if !video_ids(&self.urls).iter().any(|v| video_id(&u).as_ref() == Some(v)) { if !self.urls.is_empty() && !self.urls.ends_with('\n') { self.urls.push('\n'); } self.urls.push_str(&u); }
-        self.note = (t!("Đã nhận link từ trang lịch. Bấm Thêm vào hàng đợi để tải.", "Got a link from the schedule page. Press Add to queue to download."), 1);
+        self.note = (t!("Đã nhận link. Bấm Thêm vào hàng đợi để tải.", "Got a link. Press Add to queue to download."), 1);
         self.front = 3;
     }
     fn say(&mut self, s: String, kind: u8) { self.note = (s, kind); }
-    fn bg(&self, ctx: &egui::Context, f: impl FnOnce() -> Msg + Send + 'static) { let (t, c) = (self.tx.clone(), ctx.clone()); std::thread::spawn(move || { let _ = t.send(f()); c.request_repaint(); }); }
 
     fn folder(&mut self, ui: &mut Ui, label: String, key: &'static str) {
-        ui.horizontal(|ui| {
-            ui.label(label);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button(t!("Chọn…", "Browse…")).clicked() {
-                    let d = st::dir(key);
-                    self.bg(ui.ctx(), move || Msg::Dir(key, rfd::FileDialog::new().set_directory(d).pick_folder().unwrap_or_default()));
-                }
-                let e = self.edits.entry(key).or_insert_with(|| st::text(key, ""));
-                let hint = downloads().to_string_lossy().into_owned();
-                if ui.add(egui::TextEdit::singleline(e).hint_text(hint).desired_width(ui.available_width()).margin(Margin::symmetric(8, 6))).lost_focus() { st::set(key, json!(e.trim())); }
-            });
+        row(ui, label, |ui| {
+            if ui.button(t!("Chọn…", "Browse…")).clicked() {
+                let d = if key == "work_dir" { st::work() } else { st::dir(key) };
+                self.bus.send(move || Msg::Dir(key, rfd::FileDialog::new().set_directory(d).pick_folder().unwrap_or_default()));
+            }
+            let e = self.edits.entry(key).or_insert_with(|| st::text(key, ""));
+            let h = if key == "work_dir" { st::work() } else { downloads() }.to_string_lossy().into_owned();
+            if field(ui, e, h).lost_focus() { st::set(key, json!(e.trim())); }
         });
     }
-    fn pick(ui: &mut Ui, id: &str, key: &str, def: &str, l: &[(&str, String)], w: f32) {
-        let cur = st::text(key, def);
-        let name = l.iter().find(|x| x.0 == cur).or(l.first()).map(|x| x.1.clone()).unwrap_or_default();
-        egui::ComboBox::from_id_salt(id).selected_text(name).width(w).show_ui(ui, |ui| for (c, n) in l { if ui.selectable_label(*c == cur, n).clicked() { st::set(key, json!(c)); } });
-    }
-    fn links(text: &mut String, ui: &mut Ui, hint: String) -> usize {
-        ui.add(egui::TextEdit::multiline(text).hint_text(hint).desired_rows(4).desired_width(f32::INFINITY).margin(Margin::symmetric(8, 8)));
+    fn links(text: &mut String, ui: &mut Ui, h: &str) -> usize {
+        ui.add(egui::TextEdit::multiline(text).hint_text(hint(h)).desired_rows(4).desired_width(f32::INFINITY).margin(Margin::symmetric(8, 8)));
         video_ids(text).len()
     }
     fn add(&mut self, kind: &str, dir: &'static str) {
@@ -131,7 +136,7 @@ impl App {
         let text = if kind == "subs" { &mut self.subs } else { &mut self.urls };
         let ids = video_ids(text);
         let d = st::dir(dir);
-        let (h, lang) = (st::text("maxh", "0").parse().unwrap_or(0), if kind == "subs" { match st::text("sub_lang", "vi").as_str() { "goc" => String::new(), l => l.into() } } else { String::new() });
+        let (h, lang) = (0, if kind == "subs" { match st::text("sub_lang", "vi").as_str() { "goc" => String::new(), l => l.into() } } else { String::new() });
         let del = st::flag("video_del_src", false);
         let n = jobs::add(ids.iter().map(|v| Job::new(v, kind, d.clone(), h, &lang, del)).collect());
         text.clear();
@@ -140,30 +145,28 @@ impl App {
     }
     fn subs_tab(&mut self, ui: &mut Ui) {
         ui.label(small(t!("Dán link các video, mỗi dòng một link, của nhiều kênh cũng được. App hỏi YouTube Studio của mọi tài khoản đang đăng nhập trong Chrome trước, nên có cả phụ đề tự động chưa hiện ở trang xem, rồi mới tới trang xem.", "Paste video links, one per line, from any of your channels. The app first asks YouTube Studio for every account signed in to Chrome, so it finds automatic captions the watch page doesn't show yet, then the watch page.")));
-        let n = Self::links(&mut self.subs, ui, "https://www.youtube.com/watch?v=…\nhttps://studio.youtube.com/video/…".into());
+        let n = Self::links(&mut self.subs, ui, "https://www.youtube.com/watch?v=…\nhttps://studio.youtube.com/video/…");
         self.folder(ui, t!("Lưu phụ đề vào", "Save captions to"), "sub_dir");
         ui.horizontal(|ui| {
             ui.label(t!("Ngôn ngữ phụ đề", "Caption language"));
-            Self::pick(ui, "sl", "sub_lang", "vi", &[("vi", t!("Tiếng Việt", "Vietnamese")), ("en", t!("Tiếng Anh", "English")), ("ru", t!("Tiếng Nga", "Russian")), ("goc", t!("Ngôn ngữ gốc của video", "The video's own language"))], 210.0);
+            pick(ui, "sl", "sub_lang", "vi", &[("vi", t!("Tiếng Việt", "Vietnamese")), ("en", t!("Tiếng Anh", "English")), ("ru", t!("Tiếng Nga", "Russian")), ("goc", t!("Ngôn ngữ gốc của video", "The video's own language"))], 210.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let s = if n == 0 { t!("Lấy phụ đề", "Get captions") } else { t!("Lấy phụ đề {n} video", "Get captions of {n} videos") };
                 if ui.add_enabled(n > 0, primary(s)).clicked() { self.add("subs", "sub_dir"); }
                 if ui.add_enabled(!self.busy, egui::Button::new(t!("Kiểm tra tài khoản", "Check accounts"))).on_hover_text(t!("Xem app có nối được tiện ích trình duyệt không", "See whether the app can reach the browser extension")).clicked() {
                     self.busy = true;
-                    self.bg(ui.ctx(), || { crate::studio::forget(); Msg::Cookies(crate::studio::accounts()) });
+                    self.bus.send(|| { crate::studio::forget(); Msg::Cookies(crate::studio::accounts()) });
                 }
             });
         });
     }
     fn video_tab(&mut self, ui: &mut Ui) {
         ui.label(small(t!("Dán link các video, mỗi dòng một link. App chọn bản nét nhất: Premium hoặc VP9 thì đổi sang H.264 (_final.mp4) cho DaVinci, AV1 và H.264 giữ nguyên.", "Paste video links, one per line. The sharpest version is picked: Premium or VP9 is converted to H.264 (_final.mp4) for DaVinci, AV1 and H.264 are kept as is.")));
-        let n = Self::links(&mut self.urls, ui, "https://www.youtube.com/watch?v=…".into());
+        let n = Self::links(&mut self.urls, ui, "https://www.youtube.com/watch?v=…");
         self.folder(ui, t!("Lưu video vào", "Save videos to"), "video_dir");
         ui.horizontal_wrapped(|ui| {
             ui.label(t!("Tải gì", "Download"));
-            Self::pick(ui, "vk", "vkind", "both", &[("both", t!("Hình + tiếng (ghép lại)", "Video + audio (merged)")), ("video", t!("Chỉ hình", "Video only")), ("audio", t!("Chỉ tiếng (m4a gốc)", "Audio only (original m4a)")), ("all", t!("Hình + tiếng + chat", "Video + audio + chat")), ("all_sep", t!("Hình riêng + tiếng riêng + chat", "Separate video + audio + chat"))], 230.0);
-            ui.label(t!("Độ phân giải tối đa", "Max resolution"));
-            Self::pick(ui, "mh", "maxh", "0", &[("0", t!("Cao nhất", "Highest")), ("2160", "2160p (4K)".into()), ("1440", "1440p (2K)".into()), ("1080", "1080p".into()), ("720", "720p".into()), ("480", "480p".into())], 120.0);
+            pick(ui, "vk", "vkind", "both", &[("both", t!("Hình + tiếng (ghép lại)", "Video + audio (merged)")), ("video", t!("Chỉ hình", "Video only")), ("audio", t!("Chỉ tiếng (m4a gốc)", "Audio only (original m4a)")), ("all", t!("Hình + tiếng + chat", "Video + audio + chat")), ("all_sep", t!("Hình riêng + tiếng riêng + chat", "Separate video + audio + chat"))], 230.0);
         });
         ui.horizontal(|ui| {
             let mut d = st::flag("video_del_src", false);
@@ -175,11 +178,36 @@ impl App {
                     self.busy = true;
                     self.log_open = true;
                     self.say(t!("Đang đọc danh sách định dạng…", "Reading the format list…"), 0);
-                    let (id, h, k) = (video_ids(&self.urls).remove(0), st::text("maxh", "0").parse().unwrap_or(0), st::text("vkind", "both"));
-                    self.bg(ui.ctx(), move || Msg::Verdict(jobs::check(&format!("https://www.youtube.com/watch?v={id}"), h, match k.as_str() { "video" | "all_sep" => "video", "audio" => "audio", _ => "both" })));
+                    let (id, h, k) = (video_ids(&self.urls).remove(0), 0, st::text("vkind", "both"));
+                    self.bus.send(move || Msg::Verdict(jobs::check(&format!("https://www.youtube.com/watch?v={id}"), h, match k.as_str() { "video" | "all_sep" => "video", "audio" => "audio", _ => "both" })));
                 }
             });
         });
+    }
+    fn settings(&mut self, ui: &mut Ui) {
+        self.folder(ui, t!("Thư mục làm việc", "Work folder"), "work_dir");
+        self.folder(ui, t!("Lưu chat tải về vào", "Save chats to"), "download_dir");
+        ui.label(small(t!("Thư mục làm việc chứa ảnh avatar, emoji đã tải và file tạm.", "The work folder holds downloaded avatars, emoji and temp files.")));
+        ui.separator();
+        let idle = self.upd.is_none() && !self.busy;
+        let free = jobs::overall().0 == 0 && self.chat.running().is_none();
+        row(ui, "ChatOverlay".into(), |ui| {
+            if let Some(r) = self.rel.clone() {
+                if ui.add_enabled(idle && (free || !r.can_install()), primary(if r.can_install() { t!("Cập nhật lên {} rồi mở lại", "Update to {} and restart"; r.tag) } else { t!("Mở trang tải {}", "Open the page for {}"; r.tag) })).on_disabled_hover_text(t!("Đợi các việc đang chạy xong đã", "Wait for the running items to finish")).clicked() {
+                    if r.can_install() { let p = Arc::new(Mutex::new(0.0)); self.upd = Some(p.clone()); let c = self.bus.ctx.clone(); self.bus.send(move || Msg::AppDone(update::install(&r, &Default::default(), &|f| { *p.lock().unwrap() = f; c.request_repaint(); }))); } else { open_path(&r.page); }
+                }
+            } else if ui.add_enabled(idle, egui::Button::new(t!("Kiểm tra bản mới", "Check for updates"))).clicked() { self.busy = true; self.bus.send(|| Msg::App(update::latest(), true)); }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.label(VERSION));
+        });
+        if let Some(r) = &self.rel { ui.label(small(&r.notes)); }
+        row(ui, "yt-dlp".into(), |ui| {
+            if !self.yt_new.is_empty() {
+                if ui.add_enabled(idle, primary(t!("Cập nhật lên {}", "Update to {}"; self.yt_new))).clicked() { let (v, p) = (self.yt_new.clone(), Arc::new(Mutex::new(-1.0))); self.upd = Some(p); self.bus.send(move || Msg::YtDone(update::ytdlp_install(&v, &Default::default(), &|_| {}).map(|_| v))); }
+            } else if ui.add_enabled(idle, egui::Button::new(t!("Kiểm tra bản mới", "Check for updates"))).clicked() { self.busy = true; self.bus.send(|| Msg::YtNew(update::ytdlp_latest(), true)); }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.label(if self.yt.is_empty() { "…" } else { &self.yt }));
+        });
+        if let Some(p) = &self.upd { bar(ui, *p.lock().unwrap()); ui.ctx().request_repaint_after(std::time::Duration::from_millis(100)); }
+        ui.label(small(t!("Mỗi ngày app tự xem có bản mới một lần, và chỉ cập nhật khi bạn bấm.", "The app looks for a new version once a day and only updates when you press the button.")));
     }
     fn queue(&mut self, ui: &mut Ui) {
         let l = jobs::list();
@@ -222,7 +250,7 @@ impl App {
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(b(j.name())).truncate()));
             }));
-            let kind = match j.kind.as_str() { "subs" => t!("Phụ đề", "Captions"), "video" => t!("Chỉ hình", "Video only"), "audio" => t!("Chỉ tiếng", "Audio only"), "all" | "all_sep" => t!("Video + chat", "Video + chat"), _ => "Video".into() };
+            let kind = match j.kind.as_str() { "subs" => t!("Phụ đề", "Captions"), "video" => t!("Chỉ hình", "Video only"), "audio" => t!("Chỉ tiếng", "Audio only"), "all" | "all_sep" => t!("Video + chat", "Video + chat"), "chat" => t!("Live chat", "Live chat"), _ => "Video".into() };
             let who = if j.auto { t!(" · app khác giao", " · from another app") } else { String::new() };
             let (s, c) = match j.state {
                 State::Wait => (t!("Đang chờ", "Waiting"), t.dim),
@@ -233,11 +261,7 @@ impl App {
             };
             ui.horizontal_wrapped(|ui| { ui.label(small(format!("{kind}{who}{} ·", if j.total > 0.0 { format!(" · {}", size(j.total)) } else { String::new() }))); ui.label(RichText::new(s).size(12.5).color(c)); });
             if j.state == State::Run {
-                let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 5.0), egui::Sense::hover());
-                ui.painter().rect_filled(r, 3, t.btn);
-                let mut f = r;
-                if j.pct >= 0.0 { f.set_width(r.width() * j.pct as f32); } else { let x = (ui.input(|i| i.time) * 0.5).fract() as f32; f.set_width(r.width() * 0.25); f = f.translate(Vec2::new(r.width() * 0.75 * x, 0.0)); }
-                ui.painter().rect_filled(f, 3, t.acc);
+                bar(ui, j.pct);
             }
         });
     }
@@ -253,11 +277,24 @@ impl eframe::App for App {
             match m {
                 Msg::Verdict(r) => { self.busy = false; match r { Ok(s) => self.say(s, 1), Err(e) => self.say(e, 2) } }
                 Msg::Yt(v) => self.yt = v.unwrap_or_default(),
+                Msg::File(w, p) => if let Some(p) = p { self.chat.picked(w, p); },
+                Msg::App(r, manual) => { self.busy = false; match r {
+                    Ok(r) => { st::set("app_checked", json!(now())); if update::newer(&r.tag) { self.say(t!("Có bản mới {}: mở tab Cài đặt để cập nhật.", "Version {} is out: open the Settings tab to update."; r.tag), 1); self.rel = Some(r); } else if manual { self.say(t!("App {VERSION} đã là bản mới nhất.", "App {VERSION} is already the latest version."), 1); } }
+                    Err(e) => if manual { self.say(t!("Không kiểm tra được bản mới: {e}", "Could not check for updates: {e}"), 2); }
+                } }
+                Msg::AppDone(r) => { self.upd = None; match r { Ok(()) => { update::restart(); self.really = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close); } Err(e) => self.say(t!("Cập nhật không thành công, app cũ vẫn dùng được: {e}", "The update failed, the current version still works: {e}"), 2) } }
+                Msg::YtNew(r, manual) => { self.busy = false; match r {
+                    Ok(v) => { st::set("ytdlp_checked", json!(now())); if ytdlp::vkey(&v) > ytdlp::vkey(&self.yt) { self.say(t!("Có yt-dlp mới {v}: mở tab Cài đặt để cập nhật.", "yt-dlp {v} is out: open the Settings tab to update."), 1); self.yt_new = v; } else if manual { self.say(t!("yt-dlp {} đã là bản mới nhất.", "yt-dlp {} is already the latest version."; self.yt), 1); } }
+                    Err(e) => if manual { self.say(t!("Không kiểm tra được bản mới: {e}", "Could not check for updates: {e}"), 2); }
+                } }
+                Msg::YtDone(r) => { self.upd = None; match r { Ok(v) => { self.say(t!("Đã cập nhật yt-dlp {v}.", "yt-dlp updated to {v}."), 1); self.yt = v; self.yt_new.clear(); } Err(e) => self.say(t!("Không cập nhật được yt-dlp: {e}", "Could not update yt-dlp: {e}"), 2) } }
                 Msg::Link(u) => self.take_link(u),
                 Msg::Dir(k, p) => if !p.as_os_str().is_empty() { let s = p.to_string_lossy().into_owned(); self.edits.insert(k, s.clone()); st::set(k, json!(s)); },
                 Msg::Cookies(r) => { self.busy = false; match r { Ok(n) => { self.log_open = true; self.say(t!("Vào được Studio của {n} kênh, xem tên ở Nhật ký.", "Studio is available for {n} channels, see the names in the Log."), 1) } Err(e) => self.say(e, 2) } }
             }
         }
+        if let Some((m, k)) = self.chat.poll(ctx) { self.say(m, k); }
+        for f in ctx.input(|i| i.raw.dropped_files.clone()) { if f.path.as_ref().is_some_and(|p| self.chat.drop(p)) { self.tab = Tab::Chat; } }
         if self.front > 0 {
             self.front -= 1;
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
@@ -265,7 +302,8 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             ctx.request_repaint_after(std::time::Duration::from_millis(150));
         }
-        let (run, p) = jobs::overall();
+        let (mut run, mut p) = jobs::overall();
+        if let Some(x) = self.chat.running() { p = (p * run as f64 + x.max(0.0)) / (run + 1) as f64; run += 1; }
         taskbar::set(if run > 0 { taskbar::State::Run } else { taskbar::State::Off }, p);
         if run > 0 { ctx.request_repaint_after(std::time::Duration::from_millis(200)); } else { ctx.request_repaint_after(std::time::Duration::from_secs(1)); }
         if ctx.input(|i| i.viewport().close_requested()) && run > 0 && !self.really { ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose); self.ask_close = true; }
@@ -281,9 +319,9 @@ impl eframe::App for App {
             });
         }
         egui::TopBottomPanel::top("top").frame(egui::Frame::new().fill(th().bg).inner_margin(Margin { left: 16, right: 16, top: 12, bottom: 6 })).show(ctx, |ui| ui.horizontal(|ui| {
-            for (k, s, code) in [(Tab::Subs, t!("Phụ đề", "Captions"), "subs"), (Tab::Video, t!("Tải video", "Download video"), "video")] {
+            for (k, s, code) in [(Tab::Chat, t!("Khung chat", "Chat overlay"), "chat"), (Tab::Subs, t!("Phụ đề", "Captions"), "subs"), (Tab::Video, t!("Tải video", "Download video"), "video"), (Tab::Set, t!("Cài đặt", "Settings"), "")] {
                 let on = self.tab == k;
-                if ui.add(egui::Button::new(b(s).size(15.5).color(if on { th().ink } else { th().dim })).fill(if on { th().soft } else { Color32::TRANSPARENT }).stroke(Stroke::NONE)).clicked() { self.tab = k; st::set("tab", json!(code)); }
+                if ui.add(egui::Button::new(b(s).size(15.5).color(if on { th().ink } else { th().dim })).fill(if on { th().soft } else { Color32::TRANSPARENT }).stroke(Stroke::NONE)).clicked() { self.tab = k; if !code.is_empty() { st::set("tab", json!(code)); } }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let mut l = lang();
@@ -306,10 +344,15 @@ impl eframe::App for App {
             }
         });
         egui::CentralPanel::default().frame(egui::Frame::new().fill(th().bg).inner_margin(Margin::symmetric(16, 6))).show(ctx, |ui| {
-            card(ui, |ui| match self.tab { Tab::Subs => self.subs_tab(ui), Tab::Video => self.video_tab(ui) });
+            match self.tab {
+                Tab::Chat => { if let Some((m, k)) = self.chat.ui(ui, &self.bus) { self.say(m, k); } return; }
+                Tab::Set => return card(ui, |ui| self.settings(ui)),
+                Tab::Subs => card(ui, |ui| self.subs_tab(ui)),
+                Tab::Video => card(ui, |ui| self.video_tab(ui)),
+            }
             ui.add_space(6.0);
             self.queue(ui);
         });
     }
-    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { jobs::close(); link::close(); }
+    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.chat.close(); jobs::close(); link::close(); }
 }

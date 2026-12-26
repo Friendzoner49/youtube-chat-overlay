@@ -5,6 +5,7 @@ mod util;
 mod app;
 mod assets;
 mod chat;
+mod chat_tab;
 mod cli;
 mod cookies;
 mod dl;
@@ -25,6 +26,7 @@ mod srt;
 mod studio;
 mod taskbar;
 mod theme;
+mod update;
 
 #[cfg(windows)]
 mod win;

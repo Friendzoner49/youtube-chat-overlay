@@ -18,7 +18,7 @@ struct Bits { left: i32, top: i32, w: i32, h: i32, p: Vec<u8>, bgra: bool }
 #[derive(Clone, Copy)]
 struct Glyph { idx: u32, adv: i64 }
 struct Shape { x0: i32, y0: i32, x1: i32, y1: i32, bits: Bits, line: Option<Bits> }
-pub enum Anchor { Baseline, Middle, Top }
+pub enum Anchor { Baseline, Middle }
 
 pub struct Font { lib: FT_Library, face: FT_Face, _data: Data, stroker: FT_Stroker, stroke: i32, kern: bool,
     chars: HashMap<char, Glyph>, shapes: HashMap<(u32, i32), Rc<Shape>> }
@@ -139,7 +139,7 @@ impl Font {
         let (gl, sh, b) = self.bounds(s, st, 0);
         let pos: i64 = gl.iter().map(|g| g.adv).sum();
         let (asc, desc) = self.metrics();
-        let (ax, ay) = match a { Anchor::Baseline => (0, 0), Anchor::Middle => (pixel(pos / 2), pixel((asc + desc) / 2)), Anchor::Top => (0, pixel(asc)) };
+        let (ax, ay) = match a { Anchor::Baseline => (0, 0), Anchor::Middle => (pixel(pos / 2), pixel((asc + desc) / 2)) };
         let mut m = Mask::new(b[2] - b[0] + ((st * 2) as f32 + fx).ceil() as i32, b[3] - b[1] + st * 2);
         let off = (b[0] - ax - st, ay - b[3] - st);
         if m.w <= 0 || m.h <= 0 { return (m, off.0, off.1); }

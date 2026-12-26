@@ -14,6 +14,8 @@ eframe = { version = "0.31.1", default-features = false, features = ["glow", "x1
 serde_json = { version = "1", features = ["preserve_order"] }
 ureq = { version = "3", default-features = false, features = ["native-tls", "gzip"] }
 sha1 = "0.10"
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 regex = "1"
 unicode-normalization = "0.1"
 md-5 = "0.10"
