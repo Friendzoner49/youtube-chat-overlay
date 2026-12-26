@@ -212,19 +212,16 @@ impl App {
     fn row(&mut self, ui: &mut Ui, j: &Job) {
         let t = th();
         card(ui, |ui| {
-            ui.horizontal(|ui| {
-                let right = ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("✕").on_hover_text(if j.state == State::Done { t!("Bỏ khỏi danh sách (giữ tệp)", "Remove from the list (files stay)") } else { t!("Huỷ và xoá phần tải dở", "Cancel and delete the partial download") }).clicked() { jobs::remove(j.id); }
-                    match j.state {
-                        State::Run | State::Wait => if ui.button(t!("Tạm dừng", "Pause")).clicked() { jobs::pause(j.id); },
-                        State::Paused => if ui.button(t!("Tiếp tục", "Resume")).clicked() { jobs::resume(j.id); },
-                        State::Failed => if ui.button(t!("Thử lại", "Retry")).clicked() { jobs::resume(j.id); },
-                        State::Done => if let Some(f) = j.files.first() { if ui.button(t!("Mở thư mục", "Open folder")).clicked() { if let Some(d) = std::path::Path::new(f).parent() { open_path(&d.to_string_lossy()); } } },
-                    }
-                    ui.available_width()
-                }).inner;
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| { ui.set_max_width(right.max(80.0)); ui.add(egui::Label::new(b(j.name())).truncate()); });
-            });
+            ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui.button("×").on_hover_text(if j.state == State::Done { t!("Bỏ khỏi danh sách (giữ tệp)", "Remove from the list (files stay)") } else { t!("Huỷ và xoá phần tải dở", "Cancel and delete the partial download") }).clicked() { jobs::remove(j.id); }
+                match j.state {
+                    State::Run | State::Wait => if ui.button(t!("Tạm dừng", "Pause")).clicked() { jobs::pause(j.id); },
+                    State::Paused => if ui.button(t!("Tiếp tục", "Resume")).clicked() { jobs::resume(j.id); },
+                    State::Failed => if ui.button(t!("Thử lại", "Retry")).clicked() { jobs::resume(j.id); },
+                    State::Done => if let Some(f) = j.files.first() { if ui.button(t!("Mở thư mục", "Open folder")).clicked() { if let Some(d) = std::path::Path::new(f).parent() { open_path(&d.to_string_lossy()); } } },
+                }
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(b(j.name())).truncate()));
+            }));
             let kind = match j.kind.as_str() { "subs" => t!("Phụ đề", "Captions"), "video" => t!("Chỉ hình", "Video only"), "audio" => t!("Chỉ tiếng", "Audio only"), "all" | "all_sep" => t!("Video + chat", "Video + chat"), _ => "Video".into() };
             let who = if j.auto { t!(" · Tracker giao", " · from Tracker") } else { String::new() };
             let (s, c) = match j.state {

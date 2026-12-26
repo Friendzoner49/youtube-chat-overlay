@@ -122,13 +122,15 @@ pub fn video_ids(text: &str) -> Vec<String> {
     for w in text.split(|c: char| c.is_whitespace() || c == ',' || c == ';') { if let Some(v) = video_id(w) { if !o.contains(&v) { o.push(v); } } }
     o
 }
-/// Tên tệp hợp lệ trên Windows, thay ký tự cấm như yt-dlp làm.
+/// Tên tệp hợp lệ, thay ký tự cấm đúng như yt-dlp để trùng tên với tệp tải bằng bản cũ. Luôn được nối " [mã]" phía sau.
 pub fn file_name(title: &str) -> String {
-    let t: String = title.chars().take(90).map(|c| match c {
-        '\n' | '\r' => ' ', '\0'..='\x1f' | '\x7f' => '\0', '"' => '＂', '*' => '＊', ':' => '：', '<' => '＜', '>' => '＞', '?' => '？', '|' => '｜', '/' => '⧸', '\\' => '⧹', c => c,
-    }).filter(|c| *c != '\0').collect();
-    let t = t.trim().trim_end_matches('.').trim().to_string();
-    if t.is_empty() { "_".into() } else { t }
+    static R: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let r = R.get_or_init(|| regex::Regex::new(r"[0-9]+(?::[0-9]+)+").unwrap());
+    let t = r.replace_all(title, |c: &regex::Captures| c[0].replace(':', "_"));
+    let t: String = t.chars().filter_map(|c| Some(match c {
+        '\n' => ' ', '\0'..='\x1f' | '\x7f' => return None, '"' => '＂', '*' => '＊', ':' => '：', '<' => '＜', '>' => '＞', '?' => '？', '|' => '｜', '/' => '⧸', '\\' => '⧹', c => c,
+    })).take(90).collect();
+    if t.trim().is_empty() { "_".into() } else { t }
 }
 /// "1:02:03" từ số giây
 pub fn hms(s: f64) -> String { let s = s.max(0.0) as u64; if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) } }
@@ -143,5 +145,5 @@ mod tests {
         assert!(video_ids("https://www.youtube.com/playlist?list=PLabcdefghijk https://evil.com/watch?v=abc").is_empty());
     }
     #[test]
-    fn ten_tep() { assert_eq!(file_name("Tâm sự 26/12: \"A?\" ."), "Tâm sự 26⧸12： ＂A？＂"); assert_eq!(file_name("..."), "_"); }
+    fn ten_tep() { for (a, b) in [("Tâm sự 26/12: \"A?\" .", "Tâm sự 26⧸12： ＂A？＂ ."), ("...", "..."), ("a\nb\tc", "a bc"), ("Live 0:12:30 vui", "Live 0_12_30 vui"), ("x*<>|\\y", "x＊＜＞｜⧹y"), ("", "_")] { assert_eq!(file_name(a), b); } }
 }
