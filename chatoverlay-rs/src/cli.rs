@@ -8,7 +8,7 @@ const HELP: &str = "ChatOverlay CHAT.live_chat.json|LINK [-o FILE] [--video FILE
   [--max-lag S] [--hide-after S] [--max-lines N] [--offset S] [--start T] [--end T] [--no-avatars] [--no-download] [--font FILE]
   [--font-bold FILE] [--ffmpeg DIR] [--work-dir DIR] [--cache-dir DIR] [--download-dir DIR] [--encoder NAME] [--preview T] [--lang vi|en]
   [--ignore-mismatch]
-ChatOverlay --subs LINK... [--out DIR] [--sub-lang vi]
+ChatOverlay --subs LINK... [--out DIR] [--sub-lang vi] [--channel @NAME]
 ChatOverlay --get LINK... [--kind both|video|audio|all|all_sep] [--max-height 1080] [--out DIR]
 ChatOverlay --version | --check-update | --update";
 

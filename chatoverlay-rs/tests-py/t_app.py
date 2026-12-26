@@ -27,8 +27,8 @@ class Ext:
             if m["cmd"]=="ping": r=dict(ok=True,pong=True,**({"version":s.ver} if s.ver else {}))
             elif m["cmd"]=="export": r=dict(ok=True,cookies=s.ck,count=2)
             elif m["cmd"]=="studio" and s.ver:
-                v=m["body"].get("videoId") or m["body"]["videoIds"][0]
-                j={"videos":[{"videoId":v,"title":"Qua trang Studio","channelId":"UC"}]} if "videos" in m["path"] else {"t":[{"ttsTrackId":{"lang":"vi","kind":"asr"},"captionSegments":{"segments":[{"startTimeMs":"0","durationMs":"900","text":"từ trang"}]}}]}
+                b=m["tries"][0]["body"]; v=b.get("videoId") or b["videoIds"][0]
+                j={"videos":[{"videoId":v,"title":"Qua trang Studio"}]} if "videos" in m["tries"][0]["path"] else {"t":[{"ttsTrackId":{"lang":"vi","kind":"asr"},"captionSegments":{"segments":[{"startTimeMs":"0","durationMs":"900","text":"từ trang"}]}}]}
                 r=dict(ok=True,status=200,json=j)
             else: continue
             b=json.dumps(r).encode(); s.p.stdin.write(struct.pack("<I",len(b))+b); s.p.stdin.flush()
@@ -36,12 +36,12 @@ def cli(h,*a): r=subprocess.run([h+"/bin/ChatOverlay",*a,"--out",h+"/o"],env=env
 Y="https://www.youtube.com/watch?v="
 # tien ich cu 1.1 van dung duoc; hai ho so Chrome cung luc
 h=home(); a=Ext(h,"# trong\n"); e=Ext(h,CK); time.sleep(.6)
-c,o=cli(h,"--subs",Y+"UNLISTEDbb1"); check("cookie tu tien ich cu, ho so thu hai",c==0 and "Kênh B" in o,o)
+c,o=cli(h,"--subs",Y+"UNLISTEDbb1"); check("cookie tu tien ich cu, ho so thu hai",c==0 and "Không công khai" in o and "từ Studio" in o,o)
 ctl(mode="block"); c,o=cli(h,"--subs",Y+"PRIVATEaaa1"); check("tien ich cu khong treo khi Studio chan",c==0 and "trang xem" in o,o)
 for x in (a,e): x.p.stdin.close(); x.p.wait(5)
 check("don tep cong",not os.listdir(h+"/ChatOverlay/relays"),os.listdir(h+"/ChatOverlay/relays"))
-h=home(); e=Ext(h,CK,"1.2"); time.sleep(.6); c,o=cli(h,"--subs",Y+"PRIVATEaaa1")
-check("Studio chan thi di qua trang",c==0 and "Qua trang Studio" in o and any(m["cmd"]=="studio" and "context" not in m["body"] for m in e.got),o); e.p.stdin.close()
+h=home(); e=Ext(h,CK,"1.3"); time.sleep(.6); c,o=cli(h,"--subs",Y+"PRIVATEaaa1")
+check("Studio chan thi di qua trang",c==0 and "Hỏi lại qua tiện ích" in o and "từ Studio của Kênh A" in o and any(m["cmd"]=="studio" and "context" not in m["tries"][0]["body"] for m in e.got),o); e.p.stdin.close()
 # cua so app: App khac giao, dong giua chung, mo lai
 ctl(mode="",slow=0.02,fail={}); h=home(); D=h+"/ChatOverlay/"
 json.dump(dict(enabled=True,items=[dict(id="PUBLICvid01",dir=h+"/v",title="App khac giao",retry=0),dict(id="xau",dir="/",title="x")]),open(D+"auto-queue.json","w"))

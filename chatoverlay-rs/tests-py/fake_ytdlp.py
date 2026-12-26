@@ -21,5 +21,5 @@ if "-J" in a:
     t={"PUBLICvid01":"Công khai: một/hai"}.get(v,"Video "+v)
     fm=[f("140",ext="m4a",vcodec="none",acodec="mp4a.40.2",abr=128,tbr=128,filesize=21037056),f("137",ext="mp4",vcodec="avc1.64",acodec="none",height=1080,width=1920,fps=30,tbr=4000,filesize=21037056)]
     st=t.replace(":","：").replace("/","⧸")
-    print(json.dumps(dict(id=v,title=t,duration=30,formats=fm,filename=f"{st} [{v}].mp4",live_status="was_live",subtitles={"live_chat":[{"ext":"json","url":"x"}]},automatic_captions={"en":[{"ext":"json3","url":B+"/tt?tlang=en"}],"vi-orig":[{"ext":"json3","url":B+"/tt?lang=vi"}]} if v!="NOSUBSvid01" else {}))); sys.exit()
+    print(json.dumps(dict(id=v,title=t,duration=30,formats=fm,filename=f"{st} [{v}].mp4",live_status="was_live",subtitles={"live_chat":[{"ext":"json","url":"x"}]},automatic_captions={"en":[{"ext":"json3","url":B+"/tt?tlang=en"}],"vi-orig":[{"ext":"json3","url":B+"/tt?lang=vi"}]} if v not in("NOSUBSvid01","NOCAPTIONS1") else {}))); sys.exit()
 sys.exit(2)

@@ -1,6 +1,6 @@
 [package]
 name = "chatoverlay"
-version = "2.0.0"
+version = "2.0.1"
 edition = "2021"
 description = "YouTube live chat to transparent video, plus video, chat and subtitle downloads"
 license = "MIT"

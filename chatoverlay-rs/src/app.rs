@@ -23,6 +23,11 @@ fn fonts(ctx: &egui::Context) {
             if bold { f.families.get_mut(&FontFamily::Name("b".into())).unwrap().insert(0, key.into()); } else { f.families.get_mut(&FontFamily::Proportional).unwrap().insert(0, key.into()); }
         }
     }
+    // Nhật ký và chữ đều bề rộng: phông sẵn của egui thiếu chữ có dấu tiếng Việt
+    if let Some(d) = find(&["consola.ttf", "LiberationMono-Regular.ttf", "Courier New.ttf"]) { f.font_data.insert("mono".into(), Arc::new(FontData::from_owned(d))); f.families.get_mut(&FontFamily::Monospace).unwrap().insert(0, "mono".into()); }
+    // tên kênh có ký hiệu lạ
+    if let Some(d) = find(&["seguisym.ttf", "DejaVuSans.ttf"]) { f.font_data.insert("sym".into(), Arc::new(FontData::from_owned(d))); }
+    for l in f.families.values_mut() { for k in ["ui", "sym"] { if f.font_data.contains_key(k) && !l.iter().any(|x| x == k) { l.push(k.into()); } } }
     ctx.set_fonts(f);
 }
 fn colors(ctx: &egui::Context) {
@@ -64,13 +69,35 @@ pub fn pick(ui: &mut Ui, id: &str, key: &str, def: &str, l: &[(&str, String)], w
     egui::ComboBox::from_id_salt(id).selected_text(name).width(w).height(420.0).show_ui(ui, |ui| for (c, n) in l { if ui.selectable_label(*c == cur, n).clicked() { st::set(key, json!(c)); } });
 }
 
+/// các kênh đã chọn mà vẫn còn trong danh sách; trống là mọi kênh
+fn chosen() -> Vec<String> {
+    let k = crate::studio::known();
+    st::get("sub_channels").as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| k.iter().any(|y| y.0 == *x)).map(String::from).collect()
+}
+/// Ô chọn kênh: tất cả, một kênh hay vài kênh.
+fn channels(ui: &mut Ui) {
+    let (l, mut c) = (crate::studio::known(), chosen());
+    let n = l.len();
+    let text = match c.len() { 0 if n == 0 => t!("Tất cả kênh", "All channels"), 0 => t!("Tất cả {n} kênh", "All {n} channels"), 1 => l.iter().find(|x| x.0 == c[0]).map(|x| x.1.clone()).unwrap_or_default(), m => t!("{m} kênh đã chọn", "{m} channels chosen") };
+    egui::ComboBox::from_id_salt("ch").selected_text(text).width(330.0).height(420.0).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show_ui(ui, |ui| {
+        let mut all = c.is_empty();
+        if ui.checkbox(&mut all, t!("Tất cả kênh", "All channels")).clicked() { c.clear(); st::set("sub_channels", json!([])); }
+        ui.separator();
+        for (k, name) in &l {
+            let mut on = c.contains(k);
+            if ui.checkbox(&mut on, name).changed() { if on { c.push(k.clone()) } else { c.retain(|x| x != k) } st::set("sub_channels", json!(c)); }
+        }
+    });
+}
+
 #[derive(PartialEq, Clone, Copy)]
 enum Tab { Chat, Subs, Video, Set }
 pub enum Msg { Verdict(Result<String, String>), Yt(Option<String>), Link(String), Dir(&'static str, PathBuf), Cookies(Result<usize, String>), File(u8, Option<PathBuf>), App(Result<update::Rel, String>, bool), AppDone(Result<(), String>), YtNew(Result<String, String>, bool), YtDone(Result<String, String>) }
 /// gửi kết quả của việc chạy nền về cửa sổ
 pub struct Bus { tx: mpsc::Sender<Msg>, ctx: egui::Context }
 impl Bus { pub fn send(&self, f: impl FnOnce() -> Msg + Send + 'static) { let (t, c) = (self.tx.clone(), self.ctx.clone()); std::thread::spawn(move || { let _ = t.send(f()); c.request_repaint(); }); } }
-struct App { tab: Tab, chat: ChatTab, bus: Bus, rel: Option<update::Rel>, yt_new: String, upd: Option<Arc<Mutex<f64>>>, subs: String, urls: String, note: (String, u8), busy: bool, yt: String, rx: mpsc::Receiver<Msg>, log_open: bool, front: u8, ask_close: bool, really: bool, edits: std::collections::HashMap<&'static str, String> }
+struct App { tab: Tab, chat: ChatTab, bus: Bus, rel: Option<update::Rel>, yt_new: String, upd: Option<Arc<Mutex<f64>>>, subs: String, urls: String, note: (String, u8), busy: bool, /// đã tự đọc danh sách kênh trong lần mở này
+    asked: bool, yt: String, rx: mpsc::Receiver<Msg>, log_open: bool, front: u8, ask_close: bool, really: bool, edits: std::collections::HashMap<&'static str, String> }
 static FRAME: AtomicU8 = AtomicU8::new(0);
 
 pub fn run(url: Option<String>) {
@@ -105,7 +132,7 @@ impl App {
             if due("app_checked", 20.0) { send(Msg::App(update::latest(), false)); }
             if due("ytdlp_checked", 168.0) { send(Msg::YtNew(update::ytdlp_latest(), false)); }
         });
-        let mut a = App { tab: match st::text("tab", "chat").as_str() { "video" => Tab::Video, "subs" => Tab::Subs, _ => Tab::Chat }, chat: ChatTab::new(), bus: Bus { tx: tx.clone(), ctx: cc.egui_ctx.clone() }, rel: None, yt_new: String::new(), upd: None, subs: String::new(), urls: String::new(), note: Default::default(), busy: false, yt: String::new(), rx, log_open: st::flag("log_open", false), front: 0, ask_close: false, really: false, edits: Default::default() };
+        let mut a = App { tab: match st::text("tab", "chat").as_str() { "video" => Tab::Video, "subs" => Tab::Subs, _ => Tab::Chat }, chat: ChatTab::new(), bus: Bus { tx: tx.clone(), ctx: cc.egui_ctx.clone() }, rel: None, yt_new: String::new(), upd: None, subs: String::new(), urls: String::new(), note: Default::default(), busy: false, asked: false, yt: String::new(), rx, log_open: st::flag("log_open", false), front: 0, ask_close: false, really: false, edits: Default::default() };
         if let Some(u) = url { a.take_link(u); }
         a
     }
@@ -139,13 +166,28 @@ impl App {
         let d = st::dir(dir);
         let (h, lang) = (0, if kind == "subs" { match st::text("sub_lang", "vi").as_str() { "goc" => String::new(), l => l.into() } } else { String::new() });
         let del = st::flag("video_del_src", false);
-        let n = jobs::add(ids.iter().map(|v| Job::new(v, kind, d.clone(), h, &lang, del)).collect());
+        let ch = if kind == "subs" { chosen() } else { vec![] };
+        let n = jobs::add(ids.iter().map(|v| { let mut j = Job::new(v, kind, d.clone(), h, &lang, del); j.chans = ch.clone(); j }).collect());
         text.clear();
         let old = ids.len() - n;
         self.say(if old == 0 { t!("Đã thêm {n} video vào hàng đợi.", "Added {n} videos to the queue.") } else { t!("Đã thêm {n} video, {old} video đã có sẵn trong hàng đợi.", "Added {n} videos, {old} were already in the queue.") }, 1);
     }
+    fn read_channels(&mut self) {
+        self.busy = true;
+        self.asked = true;
+        self.say(t!("Đang đọc danh sách kênh…", "Reading the channel list…"), 0);
+        self.bus.send(|| { crate::studio::forget(); Msg::Cookies(crate::studio::accounts()) });
+    }
     fn subs_tab(&mut self, ui: &mut Ui) {
-        ui.label(small(t!("Dán link các video, mỗi dòng một link, của nhiều kênh cũng được. App hỏi YouTube Studio của mọi tài khoản đang đăng nhập trong Chrome trước, nên có cả phụ đề tự động chưa hiện ở trang xem, rồi mới tới trang xem.", "Paste video links, one per line, from any of your channels. The app first asks YouTube Studio for every account signed in to Chrome, so it finds automatic captions the watch page doesn't show yet, then the watch page.")));
+        // lần đầu mở tab này: tự đọc danh sách kênh để chọn được ngay
+        if !self.asked && !self.busy && crate::studio::known().is_empty() { self.read_channels(); }
+        ui.label(small(t!("Dán link các video, mỗi dòng một link. App hỏi YouTube Studio của kênh bạn chọn trước, nên có cả phụ đề tự động chưa hiện ở trang xem, rồi mới tới trang xem.", "Paste video links, one per line. The app first asks YouTube Studio for the channels you choose, so it finds automatic captions the watch page doesn't show yet, then the watch page.")));
+        ui.horizontal(|ui| {
+            ui.label(t!("Lấy từ kênh", "From channel"));
+            channels(ui);
+            if ui.add_enabled(!self.busy, egui::Button::new(t!("Cập nhật kênh", "Update channels"))).on_hover_text(t!("Đọc lại danh sách kênh từ các tài khoản đang đăng nhập trong Chrome", "Read the channel list again from the accounts signed in to Chrome")).clicked() { self.read_channels(); }
+            if self.busy { ui.spinner(); }
+        });
         let n = Self::links(&mut self.subs, ui, "https://www.youtube.com/watch?v=…\nhttps://studio.youtube.com/video/…");
         self.folder(ui, t!("Lưu phụ đề vào", "Save captions to"), "sub_dir");
         ui.horizontal(|ui| {
@@ -154,10 +196,6 @@ impl App {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let s = if n == 0 { t!("Lấy phụ đề", "Get captions") } else { t!("Lấy phụ đề {n} video", "Get captions of {n} videos") };
                 if ui.add_enabled(n > 0, primary(s)).clicked() { self.add("subs", "sub_dir"); }
-                if ui.add_enabled(!self.busy, egui::Button::new(t!("Kiểm tra tài khoản", "Check accounts"))).on_hover_text(t!("Xem app có nối được tiện ích trình duyệt không", "See whether the app can reach the browser extension")).clicked() {
-                    self.busy = true;
-                    self.bus.send(|| { crate::studio::forget(); Msg::Cookies(crate::studio::accounts()) });
-                }
             });
         });
     }
@@ -291,7 +329,7 @@ impl eframe::App for App {
                 Msg::YtDone(r) => { self.upd = None; match r { Ok(v) => { self.say(t!("Đã cập nhật yt-dlp {v}.", "yt-dlp updated to {v}."), 1); self.yt = v; self.yt_new.clear(); } Err(e) => self.say(t!("Không cập nhật được yt-dlp: {e}", "Could not update yt-dlp: {e}"), 2) } }
                 Msg::Link(u) => self.take_link(u),
                 Msg::Dir(k, p) => if !p.as_os_str().is_empty() { let s = p.to_string_lossy().into_owned(); self.edits.insert(k, s.clone()); st::set(k, json!(s)); },
-                Msg::Cookies(r) => { self.busy = false; match r { Ok(n) => { self.log_open = true; self.say(t!("Vào được Studio của {n} kênh, xem tên ở Nhật ký.", "Studio is available for {n} channels, see the names in the Log."), 1) } Err(e) => self.say(e, 2) } }
+                Msg::Cookies(r) => { self.busy = false; match r { Ok(n) => self.say(t!("Đọc được {n} kênh. Chọn ở ô Lấy từ kênh.", "Found {n} channels. Choose in From channel."), 1), Err(e) => self.say(e, 2) } }
             }
         }
         if let Some((m, k)) = self.chat.poll(ctx) { self.say(m, k); }
@@ -341,7 +379,7 @@ impl eframe::App for App {
             });
             if self.log_open {
                 let l = log_lines();
-                egui::ScrollArea::vertical().max_height(170.0).stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| ui.add(egui::Label::new(RichText::new(l.join("\n")).monospace()).selectable(true)));
+                egui::ScrollArea::vertical().max_height(170.0).stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| ui.add(egui::Label::new(RichText::new(l.join("\n")).size(13.0)).selectable(true)));
             }
         });
         egui::CentralPanel::default().frame(egui::Frame::new().fill(th().bg).inner_margin(Margin::symmetric(16, 6))).show(ctx, |ui| {

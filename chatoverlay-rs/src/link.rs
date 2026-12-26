@@ -121,11 +121,11 @@ pub fn native_host() {
         let no = |e: &str| json!({"ok": false, "error": e});
         let r = if !same(v["token"].as_str().unwrap_or(""), &t) { no("unauthorized") } else {
             let mut e = x.lock().unwrap();
-            let new = crate::ytdlp::vkey(&e.ver) >= vec![1, 2];
+            let new = crate::ytdlp::vkey(&e.ver) >= vec![1, 3];
             match v["cmd"].as_str() {
                 Some("hello") => json!({"ok": true, "ext": e.ver, "studio": new}),
                 Some("export") => e.ask(&json!({"cmd": "export"}), 10).unwrap_or_else(|| no("extension disconnected")),
-                Some("studio") if new => e.ask(&json!({"cmd": "studio", "authuser": v["authuser"], "page": v["page"], "path": v["path"], "body": v["body"]}), 55).unwrap_or_else(|| no("extension disconnected")),
+                Some("studio") if new => e.ask(&json!({"cmd": "studio", "authuser": v["authuser"], "page": v["page"], "channel": v["channel"], "tries": v["tries"]}), 55).unwrap_or_else(|| no("extension disconnected")),
                 _ => no("unauthorized"),
             }
         };

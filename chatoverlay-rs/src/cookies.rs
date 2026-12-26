@@ -77,11 +77,11 @@ pub fn from_extensions() -> Vec<Jar> {
     o
 }
 pub fn connected() -> bool { !relays().is_empty() }
-/// Nhờ tiện ích chạy một lệnh của Studio ngay trong trang studio.youtube.com (cần tiện ích từ 1.2).
-pub fn via_page(r: &Relay, authuser: u32, page: Option<&str>, path: &str, body: &Value) -> Option<(u16, Value)> {
-    let h = ask(r, json!({"cmd": "hello"}), 5).ok()?;
-    if h["studio"] != true { return None; }
-    let v = ask(r, json!({"cmd": "studio", "authuser": authuser, "page": page, "path": path, "body": body}), 60).ok()?;
+/// Tiện ích có hỏi được Studio trong trang thật không (từ 1.3).
+pub fn can_page(r: &Relay) -> bool { ask(r, json!({"cmd": "hello"}), 5).map(|h| h["studio"] == true).unwrap_or(false) }
+/// Nhờ tiện ích hỏi Studio ngay trong trang studio.youtube.com: thử lần lượt các cách viết lệnh trong cùng một thẻ.
+pub fn via_page(r: &Relay, authuser: u32, page: Option<&str>, chan: &str, tries: &[Value]) -> Option<(u16, Value)> {
+    let v = ask(r, json!({"cmd": "studio", "authuser": authuser, "page": page, "channel": chan, "tries": tries}), 60).ok()?;
     Some((v["status"].as_u64()? as u16, v["json"].clone()))
 }
 /// cookies.txt mới nhất trong các thư mục mà bản cũ vẫn tìm

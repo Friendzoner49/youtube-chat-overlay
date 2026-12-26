@@ -26,15 +26,21 @@ f=sorted(os.listdir(h+"/o")); L=ctl()["log"]
 check("du 4 srt",f==sorted(["Công khai： một⧸hai [PUBLICvid01].srt","Kênh phụ [BRANDvideo1].srt","Không công khai [UNLISTEDbb1].srt","Tâm sự 26⧸12： riêng tư？ [PRIVATEaaa1].srt"]),(f,o))
 t=open(h+"/o/Tâm sự 26⧸12： riêng tư？ [PRIVATEaaa1].srt").read()
 check("srt dung",t.startswith("1\n00:00:00,480 --> 00:00:04,480\nTự động thứ 0\nnửa sau\n\n2\n") and t.count("-->")==300,t[:200])
-check("chua co phu de","Studio chưa có phụ đề" in o,o); check("bao dang xuat Kenh C","đăng nhập lại" in o and "Kênh C" in o,o)
+check("chua co phu de","Studio chưa có phụ đề cho video này" in o,o); check("ghi ket qua tung kenh","PRIVATEoth1: đã hỏi 3 kênh. " in o and o.count("không có video này")>=3,o); check("bao dang xuat Kenh C","đăng nhập lại" in o and "Kênh C" in o,o)
 check("nguoi khac","quản lý video này" in o,o); check("ma thoat",c==1,c)
-check("chi lenh doc",all("/get" in x or "studio.youtube.com/ " in x or "/tt" in x for x in L),L)
+check("chi lenh doc",all("/get" in x or "studio.youtube.com/ " in x or "studio.youtube.com/channel/" in x or "/@" in x or "/tt" in x for x in L),L)
 check("khong lo cookie","secret" not in o and "SAPISID" not in o,o)
 check("tep cookie tam da xoa",not os.path.exists(h+"/ChatOverlay/tam") ,"")
 check("cookie rieng tu",set(open(h+"/ck.log").read().split("\n"))=={"True 600",""},open(h+"/ck.log").read())
 check("cookie khong tren dong lenh","secret" not in open(h+"/calls.log").read())
 # 2. menu tai khoan hong -> do tung so
 h=home(); ctl(mode="noswitch",log=[]); c,o=run(h,"--subs",Y+"UNLISTEDbb1"); check("do tung tai khoan",c==0,o)
+# 2b. kenh trung ten, chon kenh, Studio tu choi thi noi dung ly do
+h=home(); ctl(mode="onepage",log=[]); c,o=run(h,"--subs",Y+"BRANDvideo1","--channel","@kenh-phu"); check("kenh phu khong co trang Studio rieng",c==0 and "300 dòng" in o,o)
+L=ctl()["log"]; check("chi hoi kenh da chon",not any("/v1/" in x and "p=777" not in x for x in L) and any("/v1/" in x for x in L),L)
+h=home(); ctl(mode="",log=[]); c,o=run(h,"--subs",Y+"PRIVATEaaa1","--channel","@kênh.b"); check("video khong thuoc kenh da chon","không thuộc kênh đã chọn" in o and "từ Studio" not in o,o)
+h=home(); c,o=run(h,"--subs",Y+"PRIVATEaaa1","--channel","@khong-co"); check("kenh khong con","không thấy kênh đã chọn" in o,o)
+h=home(); ctl(mode="nocap"); c,o=run(h,"--subs",Y+"PRIVATEaaa1"); check("bi tu choi khong bao la chua co phu de","Studio chưa có phụ đề" not in o and "get_captions_translation" in o and "channel_id" in o and "eats" not in o,o)
 # 3. het han, khong cookie, studio chan
 h=home(); ctl(mode="expired"); c,o=run(h,"--subs",Y+"NOSUBSvid01"); check("het han","đã hết hạn" in o,o)
 h=home(False); ctl(mode=""); c,o=run(h,"--subs",Y+"NOSUBSvid01"); check("khong cookie","chưa lấy được cookie" in o,o)

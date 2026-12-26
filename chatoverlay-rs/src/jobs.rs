@@ -18,7 +18,8 @@ impl State {
 pub struct Job {
     pub id: u64, pub vid: String, pub title: String,
     /// subs | both | video | audio | all | all_sep
-    pub kind: String, pub dir: PathBuf, pub max_h: u32, pub lang: String, pub del_src: bool,
+    pub kind: String, pub dir: PathBuf, pub max_h: u32, pub lang: String, /// kênh được chọn để hỏi Studio, trống là mọi kênh
+    pub chans: Vec<String>, pub del_src: bool,
     pub state: State, pub phase: String, /// 0..1, âm là chưa biết
     pub pct: f64, pub speed: f64, pub total: f64, pub msg: String, pub files: Vec<String>,
     /// do app khác giao qua auto-queue.json
@@ -27,17 +28,18 @@ pub struct Job {
 impl Job {
     pub fn new(vid: &str, kind: &str, dir: PathBuf, max_h: u32, lang: &str, del_src: bool) -> Job {
         static N: AtomicU64 = AtomicU64::new(0);
-        Job { id: now_ms() * 1000 + N.fetch_add(1, Relaxed) % 1000, vid: vid.into(), title: String::new(), kind: kind.into(), dir, max_h, lang: lang.into(), del_src, state: State::Wait, phase: String::new(), pct: -1.0, speed: 0.0, total: 0.0, msg: String::new(), files: vec![], auto: false, tries: 0, not_before: 0, ctl: Default::default() }
+        Job { id: now_ms() * 1000 + N.fetch_add(1, Relaxed) % 1000, vid: vid.into(), title: String::new(), kind: kind.into(), dir, max_h, lang: lang.into(), chans: vec![], del_src, state: State::Wait, phase: String::new(), pct: -1.0, speed: 0.0, total: 0.0, msg: String::new(), files: vec![], auto: false, tries: 0, not_before: 0, ctl: Default::default() }
     }
     pub fn url(&self) -> String { format!("https://www.youtube.com/watch?v={}", self.vid) }
     pub fn name(&self) -> &str { if self.title.is_empty() { &self.vid } else { &self.title } }
-    fn save(&self) -> Value { json!({"id": self.id, "vid": self.vid, "title": self.title, "kind": self.kind, "dir": self.dir.to_string_lossy(), "maxH": self.max_h, "lang": self.lang, "delSrc": self.del_src, "state": self.state.code(), "msg": self.msg, "files": self.files, "total": self.total}) }
+    fn save(&self) -> Value { json!({"id": self.id, "vid": self.vid, "title": self.title, "kind": self.kind, "dir": self.dir.to_string_lossy(), "maxH": self.max_h, "lang": self.lang, "chans": self.chans, "delSrc": self.del_src, "state": self.state.code(), "msg": self.msg, "files": self.files, "total": self.total}) }
     fn load(v: &Value) -> Option<Job> {
         let vid = v["vid"].as_str().and_then(video_id)?;
         let g = |k: &str| v[k].as_str().unwrap_or("").to_string();
         let mut j = Job::new(&vid, &g("kind"), g("dir").into(), v["maxH"].as_u64().unwrap_or(0) as u32, &g("lang"), v["delSrc"] == true);
         if !["subs", "both", "video", "audio", "all", "all_sep", "chat"].contains(&j.kind.as_str()) || !j.dir.is_absolute() { return None; }
         (j.id, j.title, j.state, j.msg, j.total) = (v["id"].as_u64()?, g("title"), State::of(&g("state")), g("msg"), v["total"].as_f64().unwrap_or(0.0));
+        j.chans = v["chans"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
         j.files = v["files"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
         Some(j)
     }
@@ -70,7 +72,7 @@ pub fn add(l: Vec<Job>) -> usize {
     let mut g = q();
     let mut n = 0;
     for j in l {
-        if g.iter().any(|x| x.vid == j.vid && x.kind == j.kind && x.dir == j.dir && x.lang == j.lang && matches!(x.state, State::Wait | State::Run | State::Paused)) { continue; }
+        if g.iter().any(|x| x.vid == j.vid && x.kind == j.kind && x.dir == j.dir && x.lang == j.lang && x.chans == j.chans && matches!(x.state, State::Wait | State::Run | State::Paused)) { continue; }
         g.retain(|x| !(x.vid == j.vid && x.kind == j.kind && x.dir == j.dir && x.state == State::Failed));
         g.push(j);
         n += 1;
@@ -228,7 +230,7 @@ fn subs(j: &Job) -> Result<PathBuf, String> {
     use studio::Err_ as E;
     phase(j, t!("Đang hỏi YouTube Studio", "Asking YouTube Studio"), -1.0);
     let c = j.ctl.clone();
-    let s = match studio::captions(&j.vid, &j.lang, &|| c.stop()) {
+    let s = match studio::captions(&j.vid, &j.lang, &j.chans, &|| c.stop()) {
         Ok(f) => {
             if !f.title.is_empty() { edit(j.id, |x| x.title = f.title.clone()); }
             let title = if f.title.is_empty() { j.title.clone() } else { f.title };
@@ -241,7 +243,12 @@ fn subs(j: &Job) -> Result<PathBuf, String> {
         Err(e) => e,
     };
     stopped(j)?;
-    if s == E::NoCaptions { return Err(t!("Studio chưa có phụ đề cho video này. YouTube thường cần thêm thời gian sau khi tải lên, bấm Thử lại sau.", "Studio has no captions for this video yet. YouTube often needs more time after the upload, press Retry later.")); }
+    match &s {
+        E::NoChannel => log(t!("  ! {}: không thấy kênh đã chọn, chuyển sang trang xem", "  ! {}: the chosen channel was not found, trying the watch page"; j.vid)),
+        E::NotMine if !j.chans.is_empty() => log(t!("  {}: không thuộc kênh đã chọn, chuyển sang trang xem", "  {}: not in the chosen channels, trying the watch page"; j.vid)),
+        E::NoCaptions => log(t!("  {}: Studio chưa có phụ đề, thử trang xem", "  {}: Studio has no captions yet, trying the watch page"; j.vid)),
+        _ => {}
+    }
     phase(j, t!("Đang hỏi trang xem video", "Asking the watch page"), -1.0);
     match watch_subs(j) {
         Ok(p) => Ok(p),
@@ -249,8 +256,12 @@ fn subs(j: &Job) -> Result<PathBuf, String> {
         Err(e) => Err(match s {
             E::NoCookies => t!("{e} App chưa lấy được cookie: mở Chrome có tiện ích ChatOverlay và đăng nhập YouTube, hoặc đặt cookies.txt trong thư mục lưu.", "{e} No cookies available: open Chrome with the ChatOverlay extension signed in to YouTube, or put cookies.txt in the save folder."),
             E::SignedOut => t!("Phiên đăng nhập YouTube đã hết hạn. Hãy mở YouTube Studio trong trình duyệt, đăng nhập lại rồi bấm Thử lại. ({e})", "The YouTube sign-in has expired. Open YouTube Studio in the browser, sign in again, then press Retry. ({e})"),
+            E::NoCaptions => t!("Studio chưa có phụ đề cho video này. YouTube thường cần thêm thời gian sau khi tải lên, bấm Thử lại sau.", "Studio has no captions for this video yet. YouTube often needs more time after the upload, press Retry later."),
+            E::NoChannel => t!("Không thấy kênh đã chọn. Bấm Cập nhật kênh rồi chọn lại. ({e})", "The chosen channel was not found. Press Update channels and choose again. ({e})"),
+            E::Http(..) => t!("Studio từ chối lệnh lấy phụ đề của app, xem lý do ở Nhật ký. Không phải do video thiếu phụ đề. ({e})", "Studio refused the app's caption request, see the reason in the Log. It does not mean the video has no captions. ({e})"),
             E::Other(m) => t!("Studio không trả phụ đề ({m}). {e}", "Studio did not return captions ({m}). {e}"),
             E::Net(m) => t!("Không nối được Studio ({m}). {e}", "Could not reach Studio ({m}). {e}"),
+            _ if !j.chans.is_empty() => t!("Video này không thuộc kênh đã chọn. {e}", "This video does not belong to the chosen channels. {e}"),
             _ => t!("Không tài khoản nào đang đăng nhập quản lý video này. {e}", "None of the signed-in accounts manages this video. {e}"),
         }),
     }
