@@ -1,7 +1,6 @@
 CHATOVERLAY 2.0 (BẢN RUST, THỬ NGHIỆM)
 
-Bản này chạy song song với ChatOverlay 1.3.x. Hiện có: tải phụ đề, tải video + chat, hàng đợi nhiều video.
-Phần dựng khung chat vẫn dùng app cũ cho tới khi bản Rust làm xong.
+Bản này chạy song song với ChatOverlay 1.3.x và làm được hết các việc của bản cũ.
 
 CÀI
 1. Giải nén TOÀN BỘ file zip vào một thư mục RIÊNG, không đè lên ChatOverlay cũ.
@@ -9,11 +8,18 @@ CÀI
 3. Cập nhật tiện ích Chrome: mở chrome://extensions, xoá "ChatOverlay Cookie Export" cũ, bấm "Load unpacked"
    rồi chọn thư mục browser-extension trong thư mục vừa giải nén. Nhiều hồ sơ Chrome thì làm ở từng hồ sơ.
 
+KHUNG CHAT
+1. Tab Khung chat: chọn file chat (hoặc dán link YouTube rồi bấm Tải chat) và video gốc. Kéo thả file vào cửa sổ cũng được.
+2. Bấm "Xem thử" để thấy khung chat ngay trên hình. Đổi cài đặt thì ảnh tự vẽ lại.
+3. Bấm "Xuất video".
+
 LẤY PHỤ ĐỀ
 1. Mở Chrome, đăng nhập các tài khoản YouTube cần dùng, chờ khoảng một phút.
-2. Trong app, tab Phụ đề, bấm "Kiểm tra tài khoản" để xem app vào được những kênh nào.
+2. Tab Phụ đề, bấm "Kiểm tra tài khoản" để xem app vào được những kênh nào.
 3. Dán link các video (riêng tư, không công khai, nhiều kênh lẫn nhau cũng được), bấm "Lấy phụ đề".
-4. Tệp .srt nằm trong thư mục đã chọn.
+
+TẢI VIDEO
+Dán nhiều link, bấm "Thêm vào hàng đợi". App tự chọn bản nét nhất và tải nhiều video cùng lúc.
 
 NẾU LỖI
 Bấm Nhật ký ở góc dưới, bấm "Chép nhật ký" rồi gửi. Nhật ký không chứa cookie.

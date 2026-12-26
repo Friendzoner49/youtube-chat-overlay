@@ -54,4 +54,7 @@ import hashlib; d=[x for x in os.listdir(h+"/o")]; sys.path.insert(0,HERE)
 import fake; check("tep dung tung byte",len(d)==1 and hashlib.sha1(open(h+"/o/"+d[0],"rb").read()).digest()==hashlib.sha1(fake.BIG).digest(),d)
 # 6. het cho o dia
 h=home(); ctl(mode=""); c,o=run(h,"--get",Y+"PUBLICvid01",CHAT_OVERLAY_TEST_FREE="400000000"); check("het cho","không đủ chỗ" in o and c==1,o)
+# 7. chi tai chat roi xuat khung chat tu link
+h=home(); ctl(mode=""); r=subprocess.run([h+"/bin/ChatOverlay",Y+"PUBLICvid01","--download-dir",h+"/c","--preview","1","--no-download","--size","640x360"],env=env(h),capture_output=True,text=True,timeout=60)
+f=os.listdir(h+"/c"); check("chi tai chat, khong tai video",any(x.endswith(".live_chat.json") for x in f) and not any(x.endswith((".mp4",".webm",".mkv")) for x in f),(f,r.stdout))
 print(f"dat {ok}, hong {bad}"); F.kill(); shutil.rmtree(T,ignore_errors=True); sys.exit(bad>0)
