@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "ChatOverlay Cookie Export",
+  "version": "1.2",
+  "description": "Links YouTube in this browser to the ChatOverlay app on this PC: login cookies for its downloads, and captions of your own videos from YouTube Studio.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsD7GHKhOiSxdGYCKHuS+b4UyXIps/jPxnsnFGgzjQMB6KmkdMN3NIpt7Mod4PVBAhdFVn57blUZ2s9+EV9dFp5pZ0H7h6MNxaep988srKjG1pu00TpdCHWdBOAxyg50u+U+OEtzBosI2b0iormx0fnzxpbbo8PGkH8wX4OJbVVBa1CJRMuxCOfUpaYS7PNudVwq/TX80pmABh3mnOXycdIb+l5yGZJt75m5A/iFt+tPM2NPhtR5Q1pMVrR/nagJwmVoXsJxYTAV+TBBkBrVODyVzXIBA484hqxPANa+zu8wKYhUVqcRZuBQYt4hjuuVBXtwL9cvBeQONYuOvm7eAmwIDAQAB",
+  "permissions": [
+    "cookies",
+    "downloads",
+    "nativeMessaging",
+    "alarms",
+    "scripting"
+  ],
+  "host_permissions": [
+    "*://*.youtube.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Export cookies.txt (ChatOverlay)"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

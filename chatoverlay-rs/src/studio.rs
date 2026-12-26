@@ -206,14 +206,15 @@ fn from_acc(s: &State, a: &Acc, id: &str, want: &str) -> Result<Found, E> {
     let listed = list.is_ok() && !l.is_empty();
     if !listed {
         // Studio không cho danh sách: hỏi thẳng những phụ đề hay gặp
-        for lang in [want, "vi", "en"].iter().filter(|x| !x.is_empty()) { for kind in ["asr", ""] { if !l.iter().any(|t| t.lang == *lang && t.kind == kind) { l.push(Track { lang: lang.to_string(), kind: kind.into(), name: String::new(), segs: vec![] }); } } }
+        let langs: &[&str] = if list.is_ok() { &[if want.is_empty() { "vi" } else { want }] } else { &[want, "vi", "en"] };
+        for lang in langs.iter().filter(|x| !x.is_empty()) { for kind in ["asr", ""] { if !l.iter().any(|t| t.lang == *lang && t.kind == kind) { l.push(Track { lang: lang.to_string(), kind: kind.into(), name: String::new(), segs: vec![] }); } } }
     }
     l.sort_by_key(|t| rank(t, want));
     let mut last = None;
     for t in l {
         let mut sg = t.segs;
         for intent in [None, Some("USER_INTENT_EDIT_LATEST_DRAFT")] {
-            if !sg.is_empty() { break; }
+            if !sg.is_empty() || intent.is_some() && !listed && list.is_ok() { break; }
             let mut b = json!({"videoId": id, "channelId": chan, "ttsTrackId": {"lang": t.lang, "kind": t.kind, "name": t.name}});
             if let Some(i) = intent { b["userIntent"] = json!(i); }
             match post(s, a, READS[2], b) {

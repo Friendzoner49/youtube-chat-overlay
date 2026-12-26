@@ -56,7 +56,10 @@ pub fn list() -> Vec<Job> { q().clone() }
 pub fn hold() -> bool { HOLD.load(Relaxed) }
 pub fn set_hold(h: bool) { HOLD.store(h, Relaxed); }
 fn edit<R>(id: u64, f: impl FnOnce(&mut Job) -> R) -> Option<R> { let r = q().iter_mut().find(|j| j.id == id).map(f); DIRTY.store(true, Relaxed); r }
+/// chạy từ dòng lệnh: không đọc và không ghi hàng đợi của cửa sổ app
+static CLI: AtomicBool = AtomicBool::new(false);
 fn save() {
+    if CLI.load(Relaxed) { return; }
     let v: Vec<Value> = q().iter().filter(|j| !j.auto).map(Job::save).collect();
     let _ = write_atomic(&file(), serde_json::to_string_pretty(&json!({"v": 1, "jobs": v})).unwrap_or_default().as_bytes());
 }
@@ -119,6 +122,24 @@ pub fn start(wake: impl Fn() + Send + Sync + 'static) {
             std::thread::sleep(std::time::Duration::from_millis(200));
         }
     }).expect("thread");
+}
+/// Dòng lệnh: chạy hết danh sách rồi trả về số việc lỗi.
+pub fn batch(l: Vec<Job>) -> usize {
+    CLI.store(true, Relaxed);
+    add(l);
+    let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
+    let mut shown = 0;
+    loop {
+        pump(&wake);
+        let l = log_lines();
+        for x in l.iter().skip(shown) { println!("{x}"); }
+        shown = l.len();
+        if !q().iter().any(|j| matches!(j.state, State::Wait | State::Run)) { break; }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    for x in log_lines().iter().skip(shown) { println!("{x}"); }
+    let n = q().iter().filter(|j| j.state == State::Failed).count();
+    n
 }
 fn pump(wake: &Arc<dyn Fn() + Send + Sync>) {
     let mut g = q();

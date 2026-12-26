@@ -62,8 +62,10 @@ class H(BaseHTTPRequestHandler):
                 if b["videoId"]=="NOCAPTIONS1": return s.out(200,{"translations":[]})
                 return s.out(200,{"translations":[{"languageCode":"en","captionsTranslations":[{"ttsTrackId":{"lang":"en","kind":"","name":""}}]},{"languageCode":"vi","captionsTranslations":[{"ttsTrackId":{"lang":"vi","kind":"asr","name":""},"status":"TRANSLATION_STATUS_DRAFT"}]}]})
             if cmd=="globalization/get_captions_translation":
+                if b["videoId"]=="NOCAPTIONS1": return s.out(404,{"error":{"message":"not found"}})
                 t=b["ttsTrackId"]; return s.out(200,{"translation":{"languageCode":t["lang"],"captionsTranslations":[{"ttsTrackId":t,"captionSegments":{"segments":seg(300,"Tự động" if t["kind"] else "Bản")}}]}})
         if p=="/tt": return s.out(200,{"events":[{"tStartMs":i*3000,"dDurationMs":5000,"segs":[{"utf8":"trang xem"},{"utf8":f" {i}"}]} for i in range(40)]})
         s.out(404,b"{}")
 if __name__=="__main__":
+    ThreadingHTTPServer.handle_error=lambda *a:None
     ThreadingHTTPServer(("127.0.0.1",int(sys.argv[1])),H).serve_forever()

@@ -33,5 +33,21 @@ fn main() {
     }
     settings::load();
     util::set_lang(&settings::text("lang", util::guess_lang()));
+    if a.first().map(|s| s == "--subs" || s == "--get").unwrap_or(false) { std::process::exit(cli(&a)); }
     app::run(url);
+}
+/// ChatOverlay --subs LINK… [--out THƯ_MỤC] [--sub-lang vi] | --get LINK… [--kind both] [--max-height 1080]
+fn cli(a: &[String]) -> i32 {
+    #[cfg(windows)]
+    unsafe { windows_sys::Win32::System::Console::AttachConsole(u32::MAX); }
+    let opt = |k: &str| a.iter().position(|x| x == k).and_then(|i| a.get(i + 1)).cloned();
+    let subs = a[0] == "--subs";
+    let kind = if subs { "subs".to_string() } else { opt("--kind").unwrap_or("both".into()) };
+    let dir = std::path::absolute(opt("--out").map(|o| util::expand(&o)).unwrap_or_else(|| settings::dir(if subs { "sub_dir" } else { "video_dir" }))).unwrap_or_default();
+    let (h, l) = (opt("--max-height").and_then(|x| x.parse().ok()).unwrap_or(0), opt("--sub-lang").unwrap_or_else(|| settings::text("sub_lang", "vi")));
+    let v: Vec<_> = a.iter().skip(1).filter_map(|x| util::video_id(x)).map(|v| jobs::Job::new(&v, &kind, dir.clone(), h, if l == "goc" { "" } else { &l }, false)).collect();
+    if v.is_empty() || !["subs", "both", "video", "audio", "all", "all_sep"].contains(&kind.as_str()) { eprintln!("ChatOverlay --subs LINK... [--out DIR] [--sub-lang vi]\nChatOverlay --get LINK... [--kind both|video|audio|all|all_sep] [--max-height 1080] [--out DIR]"); return 2; }
+    let n = jobs::batch(v);
+    cookies::sweep();
+    (n > 0) as i32
 }
