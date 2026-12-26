@@ -30,6 +30,8 @@ fn build(redirects: u32, total: Option<u64>) -> Agent {
 }
 /// yêu cầu ngắn có cookie
 pub fn api() -> Agent { build(0, Some(60)) }
+/// ảnh avatar, emoji: nhiều tệp nhỏ, dùng lại kết nối
+pub fn images() -> Agent { build(5, Some(15)) }
 /// tải tệp lớn
 pub fn files() -> Agent { build(5, None) }
 

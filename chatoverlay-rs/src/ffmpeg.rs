@@ -49,3 +49,55 @@ pub fn to_h264(src: &Path, dst: &Path, dur: f64, ctl: &Ctl, prog: &(dyn Fn(f64) 
     if r.is_err() { let _ = std::fs::remove_file(&tmp); }
     r
 }
+
+// ---------------------------------------------------------------- cho phần khung chat
+pub const ENCODERS: [&str; 11] = ["av1_nvenc", "hevc_nvenc", "av1_qsv", "hevc_qsv", "hevc_amf", "hevc_videotoolbox", "h264_nvenc", "h264_qsv", "h264_amf", "h264_videotoolbox", "libx264"];
+/// chất lượng cao cho từng bộ mã hoá
+pub fn encoder_args(name: &str) -> &'static [&'static str] {
+    match name {
+        "av1_nvenc" => &["-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "28", "-b:v", "0"],
+        "hevc_nvenc" => &["-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "24", "-b:v", "0", "-tag:v", "hvc1"],
+        "h264_nvenc" => &["-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "21", "-b:v", "0"],
+        "av1_qsv" => &["-preset", "medium", "-global_quality", "28"],
+        "hevc_qsv" => &["-preset", "medium", "-global_quality", "24", "-tag:v", "hvc1"],
+        "h264_qsv" => &["-preset", "medium", "-global_quality", "21"],
+        "hevc_amf" => &["-quality", "quality", "-rc", "cqp", "-qp_i", "22", "-qp_p", "24", "-tag:v", "hvc1"],
+        "h264_amf" => &["-quality", "quality", "-rc", "cqp", "-qp_i", "20", "-qp_p", "22"],
+        "hevc_videotoolbox" => &["-q:v", "65", "-tag:v", "hvc1"],
+        "h264_videotoolbox" => &["-q:v", "65"],
+        "libsvtav1" => &["-preset", "8", "-crf", "30"],
+        _ => &["-preset", "veryfast", "-crf", "18"],
+    }
+}
+/// bộ mã hoá dùng được: theo ý người dùng, rồi GPU, rồi CPU
+pub fn pick_encoder(pref: &str, log: &dyn Fn(String)) -> String {
+    if !pref.is_empty() && pref != "auto" {
+        if works(pref, encoder_args(pref)) { return pref.into(); }
+        log(t!("  ! Máy này không dùng được bộ mã hoá {}, chuyển sang tự động chọn", "  ! Encoder {} is not available on this machine, picking one automatically"; pref));
+    }
+    ENCODERS.iter().find(|e| works(e, encoder_args(e))).unwrap_or(&"libx264").to_string()
+}
+/// (rộng, cao, fps, độ dài luồng hình) / size, frame rate and length of the VIDEO stream (audio often runs longer)
+pub fn probe(p: &Path) -> Result<(i32, i32, f64, f64), String> {
+    let e = find_tool("ffprobe").ok_or("ffprobe")?;
+    let o = proc::run(proc::command(&e).args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,avg_frame_rate,r_frame_rate,duration,nb_frames:stream_tags=DURATION:format=duration", "-of", "json"]).arg(p), &Ctl::default(), true, &|_| {})?;
+    let j: serde_json::Value = serde_json::from_str(&o.out).unwrap_or_default();
+    let s = &j["streams"][0];
+    let num = |v: &serde_json::Value| v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse().ok())).unwrap_or(0.0);
+    let rate = |k: &str| s[k].as_str().and_then(|r| { let (a, b) = r.split_once('/')?; let (a, b): (f64, f64) = (a.parse().ok()?, b.parse().ok()?); (b != 0.0).then(|| a / b) }).unwrap_or(0.0);
+    let fps = if rate("avg_frame_rate") > 0.0 { rate("avg_frame_rate") } else { rate("r_frame_rate") };
+    let mut d = num(&s["duration"]);
+    if d <= 0.0 { // MKV/WebM: "01:02:03.456000000"
+        let v: Vec<f64> = s["tags"]["DURATION"].as_str().unwrap_or("").split(':').filter_map(|x| x.parse().ok()).collect();
+        if v.len() == 3 { d = v[0] * 3600.0 + v[1] * 60.0 + v[2]; }
+    }
+    if d <= 0.0 && fps > 0.0 { d = num(&s["nb_frames"]) / fps; }
+    if d <= 0.0 { d = num(&j["format"]["duration"]); }
+    let (w, h) = (num(&s["width"]) as i32, num(&s["height"]) as i32);
+    if w <= 0 || h <= 0 { return Err(t!("ffprobe không đọc được video: {}", "ffprobe could not read the video: {}"; o.err.trim())); }
+    Ok((w, h, fps, d))
+}
+pub fn frame_at(video: &Path, t: f64) -> Option<image::RgbaImage> {
+    let o = proc::command(&exe().ok()?).args(["-v", "error", "-ss", &format!("{:.3}", t.max(0.0)), "-i"]).arg(video).args(["-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"]).output().ok()?;
+    image::load_from_memory(&o.stdout).ok().map(|i| i.to_rgba8())
+}

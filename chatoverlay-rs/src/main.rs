@@ -3,20 +3,29 @@
 #[macro_use]
 mod util;
 mod app;
+mod assets;
+mod chat;
+mod cli;
 mod cookies;
 mod dl;
+mod export;
+mod feed;
 mod ffmpeg;
+mod font;
 mod formats;
 mod http;
 mod jobs;
 mod link;
+mod mov;
+mod pil;
 mod proc;
+mod render;
 mod settings;
 mod srt;
 mod studio;
 mod taskbar;
 mod theme;
-mod tracker;
+
 #[cfg(windows)]
 mod win;
 mod ytdlp;
@@ -34,12 +43,14 @@ fn main() {
     settings::load();
     util::set_lang(&settings::text("lang", util::guess_lang()));
     if a.first().map(|s| s == "--subs" || s == "--get").unwrap_or(false) { std::process::exit(cli(&a)); }
+    if !a.is_empty() && url.is_none() && !a[0].to_lowercase().starts_with("chatoverlay:") && a != ["--gui"] { console(); std::process::exit(cli::main(&a)); }
     app::run(url);
 }
+/// bản Windows không có cửa sổ lệnh riêng: in ra cửa sổ đã gọi nó
+fn console() { #[cfg(windows)] unsafe { windows_sys::Win32::System::Console::AttachConsole(u32::MAX); } }
 /// ChatOverlay --subs LINK… [--out THƯ_MỤC] [--sub-lang vi] | --get LINK… [--kind both] [--max-height 1080]
 fn cli(a: &[String]) -> i32 {
-    #[cfg(windows)]
-    unsafe { windows_sys::Win32::System::Console::AttachConsole(u32::MAX); }
+    console();
     let opt = |k: &str| a.iter().position(|x| x == k).and_then(|i| a.get(i + 1)).cloned();
     let subs = a[0] == "--subs";
     let kind = if subs { "subs".to_string() } else { opt("--kind").unwrap_or("both".into()) };

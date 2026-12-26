@@ -23,7 +23,7 @@ pub fn guess_lang() -> &'static str {
 #[cfg(not(windows))]
 pub fn guess_lang() -> &'static str { if std::env::var("LANG").unwrap_or_default().starts_with("vi") { "vi" } else { "en" } }
 
-/// Thư mục trao đổi với tiện ích và Tracker, giống bản Python: %LOCALAPPDATA%\ChatOverlay
+/// Thư mục trao đổi với tiện ích và app khác, giống bản Python: %LOCALAPPDATA%\ChatOverlay
 pub fn data_dir() -> PathBuf {
     let b = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(home);
     let d = b.join("ChatOverlay");
@@ -104,7 +104,9 @@ pub fn open_path(p: &str) {
 pub fn find_tool(name: &str) -> Option<PathBuf> {
     let exe = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     let d = app_dir();
-    let mut c = vec![d.join(&exe), d.join("ffmpeg").join("bin").join(&exe)];
+    let mut c = vec![];
+    if let Some(p) = std::env::var_os("CHAT_OVERLAY_FFMPEG").filter(|_| name.starts_with("ff")) { let p = PathBuf::from(p); c.push(if p.is_dir() { p.join(&exe) } else { p.with_file_name(&exe) }); }
+    c.extend([d.join(&exe), d.join("ffmpeg").join("bin").join(&exe)]);
     if let Some(p) = std::env::var_os("PATH") { c.extend(std::env::split_paths(&p).map(|x| x.join(&exe))); }
     if cfg!(target_os = "macos") { c.push(format!("/opt/homebrew/bin/{name}").into()); c.push(format!("/usr/local/bin/{name}").into()); }
     c.into_iter().find(|p| p.is_file())
@@ -133,6 +135,20 @@ pub fn file_name(title: &str) -> String {
     if t.trim().is_empty() { "_".into() } else { t }
 }
 /// "1:02:03" từ số giây
+/// lệch múi giờ của máy tại thời điểm đó (giây) / this PC's UTC offset at that moment
+#[cfg(unix)]
+pub fn utc_offset(t: i64) -> i64 { unsafe { let mut tm = std::mem::zeroed(); let t = t as libc::time_t; if libc::localtime_r(&t, &mut tm).is_null() { 0 } else { tm.tm_gmtoff as i64 } } }
+#[cfg(windows)]
+pub fn utc_offset(t: i64) -> i64 {
+    use windows_sys::Win32::{Foundation::FILETIME, System::Time::*};
+    let v = (t + 11644473600) * 10_000_000;
+    unsafe {
+        let (f, mut g) = (FILETIME { dwLowDateTime: v as u32, dwHighDateTime: (v >> 32) as u32 }, FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 });
+        let (mut a, mut b) = (std::mem::zeroed(), std::mem::zeroed());
+        if FileTimeToSystemTime(&f, &mut a) == 0 || SystemTimeToTzSpecificLocalTime(std::ptr::null(), &a, &mut b) == 0 || SystemTimeToFileTime(&b, &mut g) == 0 { return 0; }
+        ((g.dwHighDateTime as i64) << 32 | g.dwLowDateTime as i64) / 10_000_000 - 11644473600 - t
+    }
+}
 pub fn hms(s: f64) -> String { let s = s.max(0.0) as u64; if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) } }
 
 #[cfg(test)]

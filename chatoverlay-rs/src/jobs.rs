@@ -21,7 +21,7 @@ pub struct Job {
     pub kind: String, pub dir: PathBuf, pub max_h: u32, pub lang: String, pub del_src: bool,
     pub state: State, pub phase: String, /// 0..1, âm là chưa biết
     pub pct: f64, pub speed: f64, pub total: f64, pub msg: String, pub files: Vec<String>,
-    /// do PewPew Tracker giao
+    /// do app khác giao qua auto-queue.json
     pub auto: bool, tries: u32, not_before: u64, ctl: Arc<Ctl>,
 }
 impl Job {
@@ -36,7 +36,7 @@ impl Job {
         let vid = v["vid"].as_str().and_then(video_id)?;
         let g = |k: &str| v[k].as_str().unwrap_or("").to_string();
         let mut j = Job::new(&vid, &g("kind"), g("dir").into(), v["maxH"].as_u64().unwrap_or(0) as u32, &g("lang"), v["delSrc"] == true);
-        if !["subs", "both", "video", "audio", "all", "all_sep"].contains(&j.kind.as_str()) || !j.dir.is_absolute() { return None; }
+        if !["subs", "both", "video", "audio", "all", "all_sep", "chat"].contains(&j.kind.as_str()) || !j.dir.is_absolute() { return None; }
         (j.id, j.title, j.state, j.msg, j.total) = (v["id"].as_u64()?, g("title"), State::of(&g("state")), g("msg"), v["total"].as_f64().unwrap_or(0.0));
         j.files = v["files"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
         Some(j)
@@ -115,7 +115,7 @@ pub fn start(wake: impl Fn() + Send + Sync + 'static) {
     std::thread::Builder::new().name("hang-doi".into()).spawn(move || {
         let mut n = 0u64;
         while !CLOSING.load(Relaxed) {
-            if n % 25 == 10 { crate::tracker::tick(); }
+            if n % 25 == 10 { crate::feed::tick(); }
             pump(&wake);
             if n % 5 == 0 && DIRTY.swap(false, Relaxed) { save(); }
             n += 1;
@@ -167,16 +167,16 @@ fn finish(j: &Job, r: Result<Vec<PathBuf>, String>) {
             (x.state, x.pct) = (State::Done, 1.0);
             x.files = f.iter().map(|p| p.to_string_lossy().into_owned()).collect();
             log(t!("✔ Xong: {}", "✔ Done: {}"; x.name()));
-            if x.auto { crate::tracker::done(x); }
+            if x.auto { crate::feed::done(x); }
         }
         Err(_) if why == 1 => x.state = State::Paused,
         Err(_) if why == 2 => { let mut y = g.remove(i); y.state = State::Failed; drop(g); clean(&y); DIRTY.store(true, Relaxed); return; }
-        Err(_) if why == 3 => { x.state = State::Wait; if x.auto { crate::tracker::queued(x); } }
+        Err(_) if why == 3 => { x.state = State::Wait; if x.auto { crate::feed::queued(x); } }
         Err(e) => {
             log(t!("✘ Lỗi: {}: {e}", "✘ Failed: {}: {e}"; x.name()));
             (x.state, x.msg) = (State::Failed, e);
             x.tries += 1;
-            if x.auto && crate::tracker::failed(x, x.tries) { (x.state, x.not_before) = (State::Wait, now() + 600); }
+            if x.auto && crate::feed::failed(x, x.tries) { (x.state, x.not_before) = (State::Wait, now() + 600); }
         }
     }
     DIRTY.store(true, Relaxed);
@@ -190,7 +190,7 @@ pub fn close() {
     save();
     cookies::sweep();
 }
-/// dừng các việc do Tracker giao mà không còn trong danh sách của Tracker
+/// dừng các việc do app khác giao mà không còn trong danh sách của nó
 pub fn drop_auto(keep: &[String]) -> bool {
     let mut g = q();
     let mut any = false;
@@ -205,12 +205,12 @@ pub fn add_auto(vid: &str, title: &str, dir: &Path, tries: u32) {
     let k = st::text("vkind", "all");
     let mut j = Job::new(vid, if k == "all_sep" { "all_sep" } else { "all" }, dir.into(), st::text("maxh", "0").parse().unwrap_or(0), "", false);
     (j.auto, j.title, j.tries) = (true, title.into(), tries);
-    log(t!("PewPew Tracker giao tải: {title}", "PewPew Tracker asked to download: {title}"));
+    log(t!("App khác giao tải: {title}", "Another app asked to download: {title}"));
     g.push(j);
 }
 
 // ---------------------------------------------------------------- việc của từng video
-fn phase(j: &Job, s: String, pct: f64) { edit(j.id, |x| { x.phase = s; x.pct = pct; x.speed = 0.0; if x.auto { crate::tracker::progress(x); } }); }
+fn phase(j: &Job, s: String, pct: f64) { edit(j.id, |x| { x.phase = s; x.pct = pct; x.speed = 0.0; if x.auto { crate::feed::progress(x); } }); }
 fn work(j: &Job) -> Result<Vec<PathBuf>, String> {
     std::fs::create_dir_all(&j.dir).map_err(|e| t!("Không ghi được vào thư mục {}: {e}", "Cannot write to the folder {}: {e}"; j.dir.display()))?;
     if !writable(&j.dir) { return Err(t!("Không ghi được vào thư mục {}.", "Cannot write to the folder {}."; j.dir.display())); }
@@ -313,7 +313,7 @@ fn left(j: &Job, need: f64) { if let Some(x) = NEED.lock().unwrap().iter_mut().f
 
 fn video(j: &Job) -> Result<Vec<PathBuf>, String> {
     let mut out = vec![];
-    let parts: &[&str] = match j.kind.as_str() { "video" => &["video"], "audio" => &["audio"], "all_sep" => &["video", "audio"], _ => &["both"] };
+    let parts: &[&str] = match j.kind.as_str() { "video" => &["video"], "audio" => &["audio"], "all_sep" => &["video", "audio"], "chat" => &[], _ => &["both"] };
     phase(j, t!("Đang đọc danh sách định dạng", "Reading the format list"), -1.0);
     let (mut info, _) = ytdlp::info(&j.url(), "%(title).90s [%(id)s].%(ext)s", &j.ctl).map_err(|e| ytdlp::explain(&e))?;
     stopped(j)?;
@@ -325,7 +325,7 @@ fn video(j: &Job) -> Result<Vec<PathBuf>, String> {
         (_, Some("is_upcoming")) => return Err(t!("Buổi live chưa bắt đầu.", "The stream has not started yet.")),
         _ => {}
     }
-    log(format!("── {title}\n{}", formats::table(&info)));
+    if !parts.is_empty() { log(format!("── {title}\n{}", formats::table(&info))); }
     let stem = info["filename"].as_str().or(info["_filename"].as_str()).and_then(|f| Path::new(f).file_name()?.to_str().map(String::from)).and_then(|f| f.rfind(&format!("[{}]", j.vid)).map(|i| f[..i + j.vid.len() + 2].to_string())).unwrap_or_else(|| format!("{} [{}]", file_name(&title), j.vid));
     let mut video_file = None;
     for p in parts {
@@ -333,18 +333,21 @@ fn video(j: &Job) -> Result<Vec<PathBuf>, String> {
         if *p != "audio" { video_file = Some(f.clone()); }
         out.push(f);
     }
-    if j.kind.starts_with("all") {
+    if j.kind.starts_with("all") || j.kind == "chat" {
         phase(j, t!("Đang tải live chat", "Downloading the live chat"), -1.0);
         let c = j.dir.join(format!("{stem}.live_chat.json"));
         let r = if c.is_file() { Ok(c) } else { ytdlp::chat(&j.url(), &j.dir, &stem, &j.ctl, &|b| { edit(j.id, |x| { x.phase = t!("Đang tải live chat, {:.1} MB", "Downloading the live chat, {:.1} MB"; b / 1e6); }); }) };
         match r {
-            Ok(c) => { if let Some(v) = &video_file { *FILL.lock().unwrap() = Some((v.to_string_lossy().into(), c.to_string_lossy().into())); } out.push(c); }
+            Ok(c) => { if video_file.is_some() || j.kind == "chat" { let v = video_file.clone().unwrap_or_default(); *FILL.lock().unwrap() = Some((v.to_string_lossy().into(), c.to_string_lossy().into())); } out.push(c); }
             Err(_) if j.ctl.stop() => return Err("stop".into()),
+            Err(e) if j.kind == "chat" => return Err(e),
             Err(e) => { log(t!("  ! Không tải được chat của {title} ({e}). Video vẫn được giữ.", "  ! Could not download the chat of {title} ({e}). The video is kept.")); edit(j.id, |x| x.msg = t!("Đã có video, không có chat: {e}", "Video saved, no chat: {e}")); }
         }
     }
     Ok(out)
 }
+/// Dòng lệnh: chỉ tải live chat của một video, chờ tới khi xong / the CLI's chat-only download
+pub fn chat_only(vid: &str, dir: &Path) -> Result<PathBuf, String> { video(&Job::new(vid, "chat", dir.into(), 0, "", false)).map(|v| v[0].clone()) }
 fn headers(f: &Value) -> Vec<(String, String)> {
     let mut h: Vec<(String, String)> = f["http_headers"].as_object().into_iter().flatten().filter(|(k, _)| !k.eq_ignore_ascii_case("accept-encoding") && !k.eq_ignore_ascii_case("cookie")).filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect();
     // máy chủ googlevideo không cần cookie YouTube, nên không gửi
@@ -418,7 +421,7 @@ fn get_all(j: &Job, info: &mut Value, l: &[&Value], est: &[f64], stem: &str, suf
                 (t.0, t.1) = (ms, got);
                 let s = t.2;
                 moved(before + got);
-                edit(j.id, |x| { x.phase = t!("Đang tải", "Downloading"); x.pct = ((before + got) / sum).min(0.999); x.speed = s; if x.auto { crate::tracker::progress(x); } });
+                edit(j.id, |x| { x.phase = t!("Đang tải", "Downloading"); x.pct = ((before + got) / sum).min(0.999); x.speed = s; if x.auto { crate::feed::progress(x); } });
             }
         };
         if !ok.is_file() {

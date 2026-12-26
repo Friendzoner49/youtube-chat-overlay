@@ -4,7 +4,7 @@ use serde_json::Value;
 pub struct Seg { pub at: i64, pub dur: i64, pub text: String }
 
 fn tc(ms: i64) -> String { let ms = ms.max(0); format!("{:02}:{:02}:{:02},{:03}", ms / 3600000, ms / 60000 % 60, ms / 1000 % 60, ms % 1000) }
-/// Dòng sau hiện ra thì dòng trước tắt, để phần mềm dựng và PewHauKy không thấy hai dòng chồng nhau.
+/// Dòng sau hiện ra thì dòng trước tắt, để phần mềm dựng không thấy hai dòng chồng nhau.
 pub fn write(l: &[Seg]) -> String {
     let mut l: Vec<Seg> = l.iter().filter_map(|s| { let t = clean(&s.text); (!t.is_empty()).then(|| Seg { text: t, ..s.clone() }) }).collect();
     l.sort_by_key(|s| s.at);

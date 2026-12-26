@@ -13,7 +13,7 @@ LẤY PHỤ ĐỀ
 1. Mở Chrome, đăng nhập các tài khoản YouTube cần dùng, chờ khoảng một phút.
 2. Trong app, tab Phụ đề, bấm "Kiểm tra tài khoản" để xem app vào được những kênh nào.
 3. Dán link các video (riêng tư, không công khai, nhiều kênh lẫn nhau cũng được), bấm "Lấy phụ đề".
-4. Tệp .srt nằm trong thư mục đã chọn, đưa thẳng vào PewHauKy được.
+4. Tệp .srt nằm trong thư mục đã chọn.
 
 NẾU LỖI
 Bấm Nhật ký ở góc dưới, bấm "Chép nhật ký" rồi gửi. Nhật ký không chứa cookie.

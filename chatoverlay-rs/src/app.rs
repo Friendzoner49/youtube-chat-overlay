@@ -223,7 +223,7 @@ impl App {
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(b(j.name())).truncate()));
             }));
             let kind = match j.kind.as_str() { "subs" => t!("Phụ đề", "Captions"), "video" => t!("Chỉ hình", "Video only"), "audio" => t!("Chỉ tiếng", "Audio only"), "all" | "all_sep" => t!("Video + chat", "Video + chat"), _ => "Video".into() };
-            let who = if j.auto { t!(" · Tracker giao", " · from Tracker") } else { String::new() };
+            let who = if j.auto { t!(" · app khác giao", " · from another app") } else { String::new() };
             let (s, c) = match j.state {
                 State::Wait => (t!("Đang chờ", "Waiting"), t.dim),
                 State::Run => (format!("{}{}{}", j.phase, if j.pct >= 0.0 { format!(" {:.0}%", j.pct * 100.0) } else { "…".into() }, if j.speed > 0.0 { format!(" · {}", speed(j.speed)) } else { String::new() }), t.acc2),

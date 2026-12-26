@@ -58,9 +58,13 @@ pub fn set(k: &str, v: Value) {
     let _ = write_atomic(&p, serde_json::to_string_pretty(&*m).unwrap_or_default().as_bytes());
 }
 pub fn dir(k: &str) -> PathBuf { let s = text(k, ""); if s.trim().is_empty() { downloads() } else { expand(&s) } }
+/// dòng lệnh: --work-dir chỉ dùng cho lần chạy này, không ghi vào cài đặt
+static WORK: Mutex<String> = Mutex::new(String::new());
+pub fn override_work(s: &str) { *WORK.lock().unwrap() = s.into(); }
 /// thư mục làm việc (file tạm + cache)
 pub fn work() -> PathBuf {
-    let s = text("work_dir", "");
+    let mut s = WORK.lock().unwrap().clone();
+    if s.trim().is_empty() { s = text("work_dir", ""); }
     let d = if !s.trim().is_empty() { expand(&s) } else if cfg!(target_os = "macos") { home().join("Library/Application Support/ChatOverlay/work") } else { app_dir().join("work") };
     if std::fs::create_dir_all(d.join("temp")).is_ok() && writable(&d.join("temp")) { d } else { let d = data_dir().join("work"); let _ = std::fs::create_dir_all(d.join("temp")); d }
 }

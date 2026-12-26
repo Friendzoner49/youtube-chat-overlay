@@ -49,7 +49,7 @@ fn local_secs() -> i64 {
 #[cfg(not(windows))]
 fn local_secs() -> i64 {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-    s + std::env::var("PEW_CLOCK").ok().and_then(|v| v.parse::<i64>().ok()).unwrap_or(0)
+    s + std::env::var("CHAT_OVERLAY_CLOCK").ok().and_then(|v| v.parse::<i64>().ok()).unwrap_or(0)
 }
 #[cfg(any(windows, test))]
 fn days(y: i64, m: i64, d: i64) -> i64 {
