@@ -101,6 +101,8 @@ pub fn chat(url: &str, dir: &Path, stem: &str, ctl: &Ctl, bytes: &(dyn Fn(f64) +
     let out = dir.join(format!("{stem}.live_chat.json"));
     let tmpl = dir.join(format!("{}.%(ext)s", stem.replace('%', "%%")));
     let part = dir.join(format!("{stem}.live_chat.json.part"));
+    // yt-dlp không tải tiếp chat dở được: để lại tệp dở thì lần sau nó ghi nối vào và chat bị lặp
+    let _ = std::fs::remove_file(&part);
     let r = with_cookies(ctl, |c| {
         c.args(["--skip-download", "--write-subs", "--sub-langs", "live_chat", "--ignore-no-formats-error", "--newline", "--progress", "-q", "--progress-template", "download:CHATP %(progress.downloaded_bytes)s", "-o"]).arg(&tmpl).args(["--", url]);
         proc::run(c, ctl, false, &|l| {
@@ -108,7 +110,7 @@ pub fn chat(url: &str, dir: &Path, stem: &str, ctl: &Ctl, bytes: &(dyn Fn(f64) +
             if let Some(r) = l.strip_prefix("CHATRETRY ") { let p: Vec<&str> = r.split(' ').collect(); if p.len() == 3 { log(t!("   ⚠ Mất kết nối khi tải đoạn chat #{}, thử lại lần {}/{}…", "   ⚠ Connection lost on chat part #{}, retry {}/{}…"; p[0], p[1], p[2])); } }
         })
     }, |o| (o.ok || out.is_file()).then_some(()));
-    if ctl.stop() { return Err("stop".into()); }
+    if ctl.stop() && !out.is_file() { let _ = std::fs::remove_file(&part); return Err("stop".into()); }
     if out.is_file() { return Ok(out); }
     let _ = std::fs::remove_file(&part);
     match r { Ok(_) => Err(t!("Video này không có live chat replay (chỉ có ở video đã từng livestream và còn bật chat replay).", "This video has no live chat replay (only past livestreams with chat replay enabled have one).")), Err(e) => Err(explain(&e)) }

@@ -2,6 +2,16 @@
 #![cfg(windows)]
 use windows_sys::Win32::System::Registry::*;
 fn w(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
+/// Chuyển một tệp vào Thùng rác. Ổ không có Thùng rác thì Windows tự hỏi trước khi xoá hẳn.
+pub fn recycle(p: &std::path::Path) -> bool {
+    use windows_sys::Win32::UI::Shell::*;
+    let mut f = w(&p.to_string_lossy());
+    f.push(0);
+    let mut o: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() };
+    (o.wFunc, o.pFrom) = (FO_DELETE, f.as_ptr());
+    o.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING) as u16;
+    unsafe { SHFileOperationW(&mut o) == 0 && o.fAnyOperationsAborted == 0 }
+}
 pub fn reg_get(key: &str, name: &str) -> Option<String> {
     let mut n = 0u32;
     unsafe {
@@ -32,4 +42,12 @@ pub fn adopt(c: &std::process::Child) {
         j as isize
     });
     unsafe { AssignProcessToJobObject(j as _, c.as_raw_handle() as _) };
+}
+
+#[cfg(test)]
+#[test]
+fn thung_rac() {
+    let p = std::env::temp_dir().join("Công khai： một⧸hai [PUBLICvid01].live_chat.json");
+    std::fs::write(&p, "x").unwrap();
+    assert!(recycle(&p) && !p.exists());
 }

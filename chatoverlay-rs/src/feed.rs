@@ -67,4 +67,6 @@ pub fn progress(j: &Job) {
 pub fn done(j: &Job) { let (f, m) = (j.files.clone(), j.msg.clone()); put(&j.vid, |c| { c["state"] = json!("done"); c["pct"] = json!(100); c["files"] = json!(f); c["chat_err"] = json!(m); }); }
 /// true nếu còn được thử lại
 pub fn failed(j: &Job, n: u32) -> bool { let e: String = j.msg.chars().take(300).collect(); put(&j.vid, |c| { c["state"] = json!(if n >= MAX { "failed" } else { "retry" }); c["tries"] = json!(n); c["err"] = json!(e); }); n < MAX }
+/// Huỷ trong ChatOverlay: báo là lỗi hết lượt, để không tự nhận lại; app kia bấm thử lại thì vẫn được.
+pub fn cancelled(j: &Job) { put(&j.vid, |c| { c["state"] = json!("failed"); c["tries"] = json!(MAX); c["err"] = json!(t!("Đã huỷ trong ChatOverlay", "Cancelled in ChatOverlay")); }); }
 pub fn queued(j: &Job) { put(&j.vid, |c| { c["state"] = json!("queued"); }); }

@@ -27,7 +27,9 @@ fn fonts(ctx: &egui::Context) {
     if let Some(d) = find(&["consola.ttf", "LiberationMono-Regular.ttf", "Courier New.ttf"]) { f.font_data.insert("mono".into(), Arc::new(FontData::from_owned(d))); f.families.get_mut(&FontFamily::Monospace).unwrap().insert(0, "mono".into()); }
     // tên kênh có ký hiệu lạ
     if let Some(d) = find(&["seguisym.ttf", "DejaVuSans.ttf"]) { f.font_data.insert("sym".into(), Arc::new(FontData::from_owned(d))); }
-    for l in f.families.values_mut() { for k in ["ui", "sym"] { if f.font_data.contains_key(k) && !l.iter().any(|x| x == k) { l.push(k.into()); } } }
+    // dấu ： ⧸ ？… mà yt-dlp dùng trong tên tệp; phông của Windows không có (tách từ DejaVu Sans)
+    f.font_data.insert("dau".into(), Arc::new(FontData::from_static(include_bytes!("dau.ttf"))));
+    for l in f.families.values_mut() { for k in ["ui", "sym", "dau"] { if f.font_data.contains_key(k) && !l.iter().any(|x| x == k) { l.push(k.into()); } } }
     ctx.set_fonts(f);
 }
 fn colors(ctx: &egui::Context) {
@@ -248,62 +250,91 @@ impl App {
         if let Some(p) = &self.upd { bar(ui, *p.lock().unwrap()); ui.ctx().request_repaint_after(std::time::Duration::from_millis(100)); }
         ui.label(small(t!("Mỗi ngày app tự xem có bản mới một lần, và chỉ cập nhật khi bạn bấm.", "The app looks for a new version once a day and only updates when you press the button.")));
     }
-    fn queue(&mut self, ui: &mut Ui) {
-        let l = jobs::list();
-        let c = |s: State| l.iter().filter(|j| j.state == s).count();
-        let (run, wait, bad, done) = (c(State::Run), c(State::Wait), c(State::Failed), c(State::Done));
-        ui.horizontal(|ui| {
-            ui.label(b(t!("Hàng đợi", "Queue")).size(17.0));
-            let mut s = vec![];
-            if run > 0 { s.push(t!("{run} đang chạy", "{run} running")); }
-            if wait > 0 { s.push(t!("{wait} đang chờ", "{wait} waiting")); }
-            if done > 0 { s.push(t!("{done} xong", "{done} done")); }
-            if bad > 0 { s.push(t!("{bad} lỗi", "{bad} failed")); }
-            let v: f64 = l.iter().map(|j| j.speed).sum();
-            if v > 0.0 { s.push(speed(v)); }
-            ui.label(small(s.join(" · ")));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let mut n = jobs::limit();
-                egui::ComboBox::from_id_salt("n").selected_text(n.to_string()).width(48.0).show_ui(ui, |ui| for k in 1..=6 { if ui.selectable_value(&mut n, k, k.to_string()).clicked() { st::set("jobs_max", json!(k)); } });
-                ui.label(small(t!("Chạy cùng lúc", "At the same time")));
-                if jobs::hold() && wait > 0 { if ui.add(primary(t!("Chạy tiếp", "Continue"))).clicked() { jobs::set_hold(false); } }
-                else if wait > 0 && ui.button(t!("Tạm dừng nhận việc mới", "Hold the waiting ones")).clicked() { jobs::set_hold(true); }
-                if bad > 0 && ui.button(t!("Thử lại các mục lỗi", "Retry failed")).clicked() { jobs::retry_failed(); }
-                if done > 0 && ui.button(t!("Dọn mục đã xong", "Clear done")).clicked() { jobs::clear_done(); }
-            });
+}
+/// Hàng đợi, dùng chung cho các tab. here: nằm trong tab Khung chat, chỉ hiện khi có việc và xếp chat lên trước.
+pub fn queue(ui: &mut Ui, here: bool) -> Option<(String, u8)> {
+    let mut note = None;
+    let mut l = jobs::list();
+    if here { l.retain(|j| j.kind == "chat" || j.state != State::Done); l.sort_by_key(|j| j.kind != "chat"); }
+    let (undo, (nb, back)) = (jobs::last_order(), jobs::dropped());
+    if here && l.is_empty() && undo.is_none() && nb == 0 { return None; }
+    let c = |s: State| l.iter().filter(|j| j.state == s).count();
+    let (run, wait, bad, done, held) = (c(State::Run), c(State::Wait), c(State::Failed), c(State::Done), jobs::hold());
+    ui.horizontal(|ui| {
+        ui.label(b(t!("Hàng đợi", "Queue")).size(17.0));
+        let mut s = vec![];
+        if run > 0 { s.push(t!("{run} đang chạy", "{run} running")); }
+        if wait > 0 { s.push(t!("{wait} đang chờ", "{wait} waiting")); }
+        if done > 0 { s.push(t!("{done} xong", "{done} done")); }
+        if bad > 0 { s.push(t!("{bad} lỗi", "{bad} failed")); }
+        let v: f64 = l.iter().map(|j| j.speed).sum();
+        if v > 0.0 { s.push(speed(v)); }
+        ui.label(small(s.join(" · ")));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let mut n = jobs::limit();
+            egui::ComboBox::from_id_salt("n").selected_text(n.to_string()).width(48.0).show_ui(ui, |ui| for k in 1..=6 { if ui.selectable_value(&mut n, k, k.to_string()).clicked() { st::set("jobs_max", json!(k)); } });
+            ui.label(small(t!("Chạy cùng lúc", "At the same time")));
+            if held && wait > 0 { if ui.add(primary(t!("Chạy tiếp", "Continue"))).clicked() { jobs::set_hold(false); } }
+            else if run + wait > 0 && ui.button(t!("Tạm dừng tất cả", "Pause all")).clicked() { jobs::set_hold(true); }
         });
-        if jobs::hold() && wait > 0 { ui.label(RichText::new(t!("Hàng đợi đang dừng. Bấm Chạy tiếp để làm {wait} việc đang chờ.", "The queue is on hold. Press Continue to run the {wait} waiting items.")).color(th().warn)); }
-        if l.is_empty() { ui.add_space(24.0); ui.vertical_centered(|ui| ui.label(small(t!("Chưa có gì trong hàng đợi. Dán link ở trên để bắt đầu.", "The queue is empty. Paste links above to start.")))); return; }
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| for j in &l { self.row(ui, j); });
-    }
-    fn row(&mut self, ui: &mut Ui, j: &Job) {
-        let t = th();
-        card(ui, |ui| {
-            ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button("×").on_hover_text(if j.state == State::Done { t!("Bỏ khỏi danh sách (giữ tệp)", "Remove from the list (files stay)") } else { t!("Huỷ và xoá phần tải dở", "Cancel and delete the partial download") }).clicked() { jobs::remove(j.id); }
-                match j.state {
-                    State::Run | State::Wait => if ui.button(t!("Tạm dừng", "Pause")).clicked() { jobs::pause(j.id); },
-                    State::Paused => if ui.button(t!("Tiếp tục", "Resume")).clicked() { jobs::resume(j.id); },
-                    State::Failed => if ui.button(t!("Thử lại", "Retry")).clicked() { jobs::resume(j.id); },
-                    State::Done => if let Some(f) = j.files.first() { if ui.button(t!("Mở thư mục", "Open folder")).clicked() { if let Some(d) = std::path::Path::new(f).parent() { open_path(&d.to_string_lossy()); } } },
-                }
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(b(j.name())).truncate()));
-            }));
-            let kind = match j.kind.as_str() { "subs" => t!("Phụ đề", "Captions"), "video" => t!("Chỉ hình", "Video only"), "audio" => t!("Chỉ tiếng", "Audio only"), "all" | "all_sep" => t!("Video + chat", "Video + chat"), "chat" => t!("Live chat", "Live chat"), _ => "Video".into() };
-            let who = if j.auto { t!(" · app khác giao", " · from another app") } else { String::new() };
-            let (s, c) = match j.state {
-                State::Wait => (t!("Đang chờ", "Waiting"), t.dim),
-                State::Run => (format!("{}{}{}", j.phase, if j.pct >= 0.0 { format!(" {:.0}%", j.pct * 100.0) } else { "…".into() }, if j.speed > 0.0 { format!(" · {}", speed(j.speed)) } else { String::new() }), t.acc2),
-                State::Paused => (t!("Đã tạm dừng", "Paused"), t.warn),
-                State::Done => (if j.msg.is_empty() { t!("Xong", "Done") } else { j.msg.clone() }, if j.msg.is_empty() { t.good } else { t.warn }),
-                State::Failed => (j.msg.clone(), t.bad),
-            };
-            ui.horizontal_wrapped(|ui| { ui.label(small(format!("{kind}{who}{} ·", if j.total > 0.0 { format!(" · {}", size(j.total)) } else { String::new() }))); ui.label(RichText::new(s).size(12.5).color(c)); });
-            if j.state == State::Run {
-                bar(ui, j.pct);
+    });
+    if undo.is_some() || nb > 0 || bad > 0 || done > 0 {
+        let cut = |s: &str| if s.chars().count() > 34 { s.chars().take(33).collect::<String>() + "…" } else { s.to_string() };
+        ui.horizontal_wrapped(|ui| {
+            if let Some((n, name)) = undo {
+                let s = if n == 1 { t!("Hoàn tác: thêm {}", "Undo: added {}"; cut(&name)) } else { t!("Hoàn tác: thêm {n} video", "Undo: added {n} videos") };
+                if ui.button(s).on_hover_text(t!("Bỏ những gì bạn vừa thêm và xoá phần tải dở. File đã tải xong thì app hỏi trước.", "Removes what you just added and its partial downloads. Finished files are never deleted without asking.")).clicked() { jobs::undo(); note = Some((t!("Đã hoàn tác.", "Undone."), 1)); }
             }
+            if nb > 0 {
+                let s = if nb == 1 { t!("Lấy lại: {}", "Bring back: {}"; cut(&back)) } else { t!("Lấy lại {nb} việc vừa bỏ", "Bring back {nb} removed items") };
+                if ui.button(s).clicked() { jobs::restore(); note = Some((t!("Đã lấy lại, việc được làm lại từ đầu nếu chưa xong.", "Brought back; unfinished items start over."), 1)); }
+            }
+            if bad > 0 && ui.button(t!("Thử lại các mục lỗi", "Retry failed")).clicked() { jobs::retry_failed(); }
+            if done > 0 && ui.button(t!("Dọn mục đã xong", "Clear done")).clicked() { jobs::clear_done(); }
         });
     }
+    if held && wait > 0 { ui.label(RichText::new(t!("Hàng đợi đang dừng. Bấm Chạy tiếp để làm {wait} việc đang chờ.", "The queue is on hold. Press Continue to run the {wait} waiting items.")).color(th().warn)); }
+    if l.is_empty() { if !here { ui.add_space(24.0); ui.vertical_centered(|ui| ui.label(small(t!("Chưa có gì trong hàng đợi. Dán link ở trên để bắt đầu.", "The queue is empty. Paste links above to start.")))); } return note; }
+    let a = egui::ScrollArea::vertical().id_salt("hang-doi").auto_shrink([false, here]);
+    (if here { a.max_height(236.0) } else { a }).show(ui, |ui| for j in &l { item(ui, j, here); });
+    note
+}
+fn item(ui: &mut Ui, j: &Job, here: bool) {
+    let t = th();
+    let kind = match j.kind.as_str() { "subs" => t!("Phụ đề", "Captions"), "video" => t!("Chỉ hình", "Video only"), "audio" => t!("Chỉ tiếng", "Audio only"), "all" | "all_sep" => t!("Video + chat", "Video + chat"), "chat" => t!("Live chat", "Live chat"), _ => "Video".into() };
+    let who = if j.auto { t!(" · app khác giao", " · from another app") } else { String::new() };
+    let (s, c) = match j.state {
+        State::Wait => (t!("Đang chờ", "Waiting"), t.dim),
+        State::Run => (format!("{}{}{}", j.phase, if j.pct >= 0.0 { format!(" {:.0}%", j.pct * 100.0) } else { "…".into() }, if j.speed > 0.0 { format!(" · {}", speed(j.speed)) } else { String::new() }), t.acc2),
+        State::Paused => (if j.kind == "chat" { t!("Đã tạm dừng. Khi tiếp tục, chat được tải lại từ đầu.", "Paused. The chat starts over when resumed.") } else { t!("Đã tạm dừng", "Paused") }, t.warn),
+        State::Done => (if j.msg.is_empty() { t!("Xong", "Done") } else { j.msg.clone() }, if j.msg.is_empty() { t.good } else { t.warn }),
+        State::Failed => (j.msg.clone(), t.bad),
+    };
+    let what = format!("{kind}{who}{} ·", if j.total > 0.0 { format!(" · {}", size(j.total)) } else { String::new() });
+    card(ui, |ui| {
+        ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if j.state == State::Done { if ui.button("×").on_hover_text(t!("Bỏ khỏi danh sách (giữ tệp)", "Remove from the list (files stay)")).clicked() { jobs::remove(j.id); } }
+            else if ui.button(t!("Huỷ", "Cancel")).on_hover_text(t!("Bỏ việc này và xoá phần tải dở. Bấm Lấy lại nếu nhầm.", "Removes this item and its partial download. Press Bring back if it was a mistake.")).clicked() { jobs::remove(j.id); }
+            match j.state {
+                State::Run | State::Wait => if ui.button(t!("Tạm dừng", "Pause")).clicked() { jobs::pause(j.id); },
+                State::Paused => if ui.button(t!("Tiếp tục", "Resume")).clicked() { jobs::resume(j.id); },
+                State::Failed => if ui.button(t!("Thử lại", "Retry")).clicked() { jobs::resume(j.id); },
+                State::Done => if let Some(f) = j.files.first() {
+                    if ui.button(t!("Mở thư mục", "Open folder")).clicked() { if let Some(d) = std::path::Path::new(f).parent() { open_path(&d.to_string_lossy()); } }
+                    if here && j.kind == "chat" && ui.button(t!("Dùng file này", "Use this file")).on_hover_text(t!("Điền vào ô File chat", "Puts it in the Chat file box")).clicked() { *jobs::FILL.lock().unwrap() = Some((String::new(), f.clone())); }
+                },
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                // tab Khung chat chật hơn: tên và tình trạng chung một dòng
+                if !here { ui.add(egui::Label::new(b(j.name())).truncate()); return; }
+                let w = ui.available_width() * 0.46;
+                ui.allocate_ui_with_layout(Vec2::new(w, 24.0), Layout::left_to_right(Align::Center), |ui| { ui.set_min_width(w); ui.add(egui::Label::new(b(j.name())).truncate()); });
+                ui.add(egui::Label::new(RichText::new(if kind == "Live chat" { s.clone() } else { format!("{what} {s}") }).size(12.5).color(c)).truncate()).on_hover_text(&s);
+            });
+        }));
+        if !here { ui.horizontal_wrapped(|ui| { ui.label(small(&what)); ui.label(RichText::new(&s).size(12.5).color(c)); }); }
+        if j.state == State::Run { bar(ui, j.pct); }
+    });
 }
 impl eframe::App for App {
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] { th().bg.to_normalized_gamma_f32() }
@@ -346,6 +377,20 @@ impl eframe::App for App {
         taskbar::set(if run > 0 { taskbar::State::Run } else { taskbar::State::Off }, p);
         if run > 0 { ctx.request_repaint_after(std::time::Duration::from_millis(200)); } else { ctx.request_repaint_after(std::time::Duration::from_secs(1)); }
         if ctx.input(|i| i.viewport().close_requested()) && run > 0 && !self.really { ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose); self.ask_close = true; }
+        let left = jobs::leftover();
+        if !left.is_empty() {
+            egui::Modal::new("left".into()).frame(modal(ctx)).show(ctx, |ui| {
+                ui.set_width(500.0);
+                ui.label(b(t!("{} file đã tải xong trước khi bạn huỷ", "{} files had finished before you cancelled"; left.len())).size(16.0));
+                ui.label(t!("Bạn muốn giữ hay bỏ các file này? File có sẵn từ trước không nằm trong danh sách.", "Keep or remove these files? Files that were there before are not listed."));
+                for f in left.iter().take(8) { ui.add(egui::Label::new(small(std::path::Path::new(f).file_name().unwrap_or_default().to_string_lossy())).truncate()).on_hover_text(f); }
+                if left.len() > 8 { ui.label(small(t!("và {} file nữa", "and {} more"; left.len() - 8))); }
+                ui.horizontal(|ui| {
+                    if ui.add(primary(t!("Giữ file", "Keep the files"))).clicked() { jobs::settle(false); }
+                    if ui.button(t!("Chuyển vào Thùng rác", "Move to the Recycle Bin")).clicked() { let n = jobs::settle(true).len(); self.chat.forget(&left); if n > 0 { self.say(t!("{n} file không chuyển được vào Thùng rác, xem Nhật ký.", "{n} files could not be moved, see the Log."), 2); } else { self.say(t!("Đã chuyển vào Thùng rác.", "Moved to the Recycle Bin."), 1); } }
+                });
+            });
+        }
         if self.ask_close {
             egui::Modal::new("close".into()).frame(modal(ctx)).show(ctx, |ui| {
                 ui.set_width(380.0);
@@ -390,7 +435,7 @@ impl eframe::App for App {
                 Tab::Video => card(ui, |ui| self.video_tab(ui)),
             }
             ui.add_space(6.0);
-            self.queue(ui);
+            if let Some((m, k)) = queue(ui, false) { self.say(m, k); }
         });
     }
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.chat.close(); jobs::close(); link::close(); }

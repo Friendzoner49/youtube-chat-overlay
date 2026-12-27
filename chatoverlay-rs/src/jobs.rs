@@ -22,17 +22,21 @@ pub struct Job {
     pub chans: Vec<String>, pub del_src: bool,
     pub state: State, pub phase: String, /// 0..1, âm là chưa biết
     pub pct: f64, pub speed: f64, pub total: f64, pub msg: String, pub files: Vec<String>,
+    /// tệp do chính việc này tạo ra; hoàn tác chỉ được đụng tới những tệp này
+    pub made: Vec<String>, /// xong thì điền vào ô File chat
+    pub fill: bool, /// chạy dù hàng đợi đang dừng
+    go: bool,
     /// do app khác giao qua auto-queue.json
     pub auto: bool, tries: u32, not_before: u64, ctl: Arc<Ctl>,
 }
 impl Job {
     pub fn new(vid: &str, kind: &str, dir: PathBuf, max_h: u32, lang: &str, del_src: bool) -> Job {
         static N: AtomicU64 = AtomicU64::new(0);
-        Job { id: now_ms() * 1000 + N.fetch_add(1, Relaxed) % 1000, vid: vid.into(), title: String::new(), kind: kind.into(), dir, max_h, lang: lang.into(), chans: vec![], del_src, state: State::Wait, phase: String::new(), pct: -1.0, speed: 0.0, total: 0.0, msg: String::new(), files: vec![], auto: false, tries: 0, not_before: 0, ctl: Default::default() }
+        Job { id: now_ms() * 1000 + N.fetch_add(1, Relaxed) % 1000, vid: vid.into(), title: String::new(), kind: kind.into(), dir, max_h, lang: lang.into(), chans: vec![], del_src, state: State::Wait, phase: String::new(), pct: -1.0, speed: 0.0, total: 0.0, msg: String::new(), files: vec![], made: vec![], fill: true, go: false, auto: false, tries: 0, not_before: 0, ctl: Default::default() }
     }
     pub fn url(&self) -> String { format!("https://www.youtube.com/watch?v={}", self.vid) }
     pub fn name(&self) -> &str { if self.title.is_empty() { &self.vid } else { &self.title } }
-    fn save(&self) -> Value { json!({"id": self.id, "vid": self.vid, "title": self.title, "kind": self.kind, "dir": self.dir.to_string_lossy(), "maxH": self.max_h, "lang": self.lang, "chans": self.chans, "delSrc": self.del_src, "state": self.state.code(), "msg": self.msg, "files": self.files, "total": self.total}) }
+    fn save(&self) -> Value { json!({"id": self.id, "vid": self.vid, "title": self.title, "kind": self.kind, "dir": self.dir.to_string_lossy(), "maxH": self.max_h, "lang": self.lang, "chans": self.chans, "delSrc": self.del_src, "state": self.state.code(), "msg": self.msg, "files": self.files, "made": self.made, "fill": self.fill, "auto": self.auto, "total": self.total}) }
     fn load(v: &Value) -> Option<Job> {
         let vid = v["vid"].as_str().and_then(video_id)?;
         let g = |k: &str| v[k].as_str().unwrap_or("").to_string();
@@ -41,12 +45,22 @@ impl Job {
         (j.id, j.title, j.state, j.msg, j.total) = (v["id"].as_u64()?, g("title"), State::of(&g("state")), g("msg"), v["total"].as_f64().unwrap_or(0.0));
         j.chans = v["chans"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
         j.files = v["files"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
+        j.made = v["made"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
+        (j.fill, j.auto) = (v["fill"] != false, v["auto"] == true);
         Some(j)
     }
 }
 static Q: Mutex<Vec<Job>> = Mutex::new(Vec::new());
 /// cả hàng đợi đang dừng (mở lại app còn việc dở thì dừng sẵn, chờ bấm Chạy tiếp)
 static HOLD: AtomicBool = AtomicBool::new(false);
+/// người dùng tự bấm Tạm dừng tất cả: giữ cả việc app khác giao, và nhớ qua lần mở sau
+static HELD: AtomicBool = AtomicBool::new(false);
+/// các lần thêm việc gần đây (mã việc), để hoàn tác từ lần mới nhất
+static ORDERS: Mutex<Vec<Vec<u64>>> = Mutex::new(Vec::new());
+/// các việc vừa huỷ, để lấy lại khi huỷ nhầm
+static BACK: Mutex<Vec<Job>> = Mutex::new(Vec::new());
+/// tệp đã tải xong của các việc vừa huỷ: cửa sổ hỏi giữ hay bỏ, không tự xoá
+static LEFT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static DIRTY: AtomicBool = AtomicBool::new(false);
 static CLOSING: AtomicBool = AtomicBool::new(false);
 /// video vừa xong có đủ hình và chat, để điền sẵn tab Khung chat
@@ -56,50 +70,121 @@ fn q() -> MutexGuard<'static, Vec<Job>> { Q.lock().unwrap_or_else(|e| e.into_inn
 fn file() -> PathBuf { data_dir().join("hang-doi.json") }
 pub fn list() -> Vec<Job> { q().clone() }
 pub fn hold() -> bool { HOLD.load(Relaxed) }
-pub fn set_hold(h: bool) { HOLD.store(h, Relaxed); }
+/// Tạm dừng tất cả hoặc chạy tiếp. Việc đang chạy quay về chờ, phần đã tải giữ lại.
+pub fn set_hold(h: bool) {
+    HOLD.store(h, Relaxed);
+    HELD.store(h, Relaxed);
+    if h { for j in q().iter_mut() { j.go = false; if j.state == State::Run { j.ctl.set(3); } } }
+    DIRTY.store(true, Relaxed);
+}
 fn edit<R>(id: u64, f: impl FnOnce(&mut Job) -> R) -> Option<R> { let r = q().iter_mut().find(|j| j.id == id).map(f); DIRTY.store(true, Relaxed); r }
 /// chạy từ dòng lệnh: không đọc và không ghi hàng đợi của cửa sổ app
 static CLI: AtomicBool = AtomicBool::new(false);
 fn save() {
     if CLI.load(Relaxed) { return; }
-    let v: Vec<Value> = q().iter().filter(|j| !j.auto).map(Job::save).collect();
-    let _ = write_atomic(&file(), serde_json::to_string_pretty(&json!({"v": 1, "jobs": v})).unwrap_or_default().as_bytes());
+    let v: Vec<Value> = q().iter().filter(|j| !j.auto || j.state == State::Paused).map(Job::save).collect();
+    let o = ORDERS.lock().unwrap().clone();
+    let _ = write_atomic(&file(), serde_json::to_string_pretty(&json!({"v": 1, "jobs": v, "orders": o, "hold": HELD.load(Relaxed)})).unwrap_or_default().as_bytes());
 }
 pub fn limit() -> usize { st::get("jobs_max").as_u64().unwrap_or(2).clamp(1, 6) as usize }
 
 /// Thêm vào hàng đợi. Trả về số việc mới (việc y hệt đang chờ hoặc đang chạy thì bỏ qua).
 pub fn add(l: Vec<Job>) -> usize {
     let mut g = q();
-    let mut n = 0;
-    for j in l {
+    let mut new = vec![];
+    for mut j in l {
         if g.iter().any(|x| x.vid == j.vid && x.kind == j.kind && x.dir == j.dir && x.lang == j.lang && x.chans == j.chans && matches!(x.state, State::Wait | State::Run | State::Paused)) { continue; }
         g.retain(|x| !(x.vid == j.vid && x.kind == j.kind && x.dir == j.dir && x.state == State::Failed));
+        // mở lại app còn việc cũ đang dừng: việc mới vẫn chạy ngay, việc cũ chờ bấm Chạy tiếp
+        j.go = !HELD.load(Relaxed);
+        new.push(j.id);
         g.push(j);
-        n += 1;
     }
     drop(g);
-    if n > 0 { HOLD.store(false, Relaxed); studio::forget(); }
+    let n = new.len();
+    if n > 0 { studio::forget(); let mut o = ORDERS.lock().unwrap(); o.push(new); if o.len() > 20 { o.remove(0); } }
     save();
     n
 }
 pub fn pause(id: u64) { edit(id, |j| match j.state { State::Run => j.ctl.set(1), State::Wait => j.state = State::Paused, _ => {} }); }
-pub fn resume(id: u64) { edit(id, |j| if matches!(j.state, State::Paused | State::Failed) { reset(j) }); studio::forget(); HOLD.store(false, Relaxed); }
-fn reset(j: &mut Job) { j.ctl = Default::default(); (j.state, j.pct, j.speed, j.not_before) = (State::Wait, -1.0, 0.0, 0); j.msg.clear(); j.phase.clear(); }
-/// Bỏ khỏi hàng đợi. Phần tải dở bị xoá, tệp đã xong thì giữ.
-pub fn remove(id: u64) {
+pub fn resume(id: u64) { edit(id, |j| if matches!(j.state, State::Paused | State::Failed) { { reset(j); j.go = true; } }); studio::forget(); }
+fn reset(j: &mut Job) { j.ctl = Default::default(); j.go = false; (j.state, j.pct, j.speed, j.not_before) = (State::Wait, -1.0, 0.0, 0); j.msg.clear(); j.phase.clear(); }
+/// Bỏ khỏi hàng đợi. Phần tải dở bị xoá, tệp đã xong thì không tự xoá.
+pub fn remove(id: u64) { cancel(&[id], false); }
+/// undo: hoàn tác một lần thêm, nên hỏi cả về tệp của việc đã xong.
+fn cancel(ids: &[u64], undo: bool) {
+    let (mut g, mut back, mut gone) = (q(), vec![], vec![]);
+    for id in ids {
+        let Some(i) = g.iter().position(|j| j.id == *id) else { continue };
+        if g[i].state == State::Run { if g[i].ctl.why() == 2 { continue; } g[i].ctl.set(2); back.push(g[i].clone()); } else { let j = g.remove(i); back.push(j.clone()); gone.push(j); }
+    }
+    drop(g);
+    for j in &gone {
+        if j.state != State::Done { clean(j); if j.auto { crate::feed::cancelled(j); } }
+        if j.state != State::Done || undo { leave(j); }
+    }
+    if !back.is_empty() { *BACK.lock().unwrap() = back; }
+    DIRTY.store(true, Relaxed);
+}
+fn leave(j: &Job) { let mut l = LEFT.lock().unwrap(); for f in &j.made { if Path::new(f).is_file() && !l.contains(f) { l.push(f.clone()); } } }
+/// Tệp đã xong của các việc vừa huỷ, đang chờ người dùng quyết định.
+pub fn leftover() -> Vec<String> { LEFT.lock().unwrap().clone() }
+/// trash: chuyển vào Thùng rác; không thì giữ nguyên. Trả về các tệp không chuyển được.
+pub fn settle(trash: bool) -> Vec<String> {
+    let l = std::mem::take(&mut *LEFT.lock().unwrap());
+    if !trash { return vec![]; }
+    l.into_iter().filter(|f| { let p = Path::new(f); if !p.is_file() { return false; } let ok = to_trash(p); log(if ok { t!("Đã chuyển vào Thùng rác: {f}", "Moved to the Recycle Bin: {f}") } else { t!("  ! Không chuyển được vào Thùng rác, vẫn giữ: {f}", "  ! Could not move to the Recycle Bin, kept: {f}") }); !ok }).collect()
+}
+#[cfg(windows)]
+fn to_trash(p: &Path) -> bool { crate::win::recycle(p) && !p.exists() }
+#[cfg(not(windows))]
+fn to_trash(p: &Path) -> bool {
+    let d = home().join(if cfg!(target_os = "macos") { ".Trash" } else { ".local/share/Trash/files" });
+    let _ = std::fs::create_dir_all(&d);
+    let n = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let to = std::iter::once(d.join(&n)).chain((2..99).map(|i| d.join(format!("{i} {n}")))).find(|x| !x.exists());
+    to.is_some_and(|t| std::fs::rename(p, t).is_ok())
+}
+/// Lần thêm gần nhất còn trong hàng đợi: (số việc, tên việc đầu).
+pub fn last_order() -> Option<(usize, String)> {
+    let (g, mut o) = (q(), ORDERS.lock().unwrap());
+    while let Some(l) = o.last() {
+        let mut h = g.iter().filter(|j| l.contains(&j.id) && j.ctl.why() != 2);
+        if let Some(f) = h.next() { return Some((1 + h.count(), f.name().into())); }
+        o.pop();
+    }
+    None
+}
+pub fn undo() { let l = ORDERS.lock().unwrap().pop(); if let Some(l) = l { cancel(&l, true); } }
+/// Số việc vừa huỷ có thể lấy lại.
+pub fn dropped() -> (usize, String) { let b = BACK.lock().unwrap(); (b.len(), b.first().map(|j| j.name().to_string()).unwrap_or_default()) }
+pub fn restore() {
+    let l: Vec<Job> = std::mem::take(&mut *BACK.lock().unwrap());
+    let mut mine = vec![];
     let mut g = q();
-    let Some(i) = g.iter().position(|j| j.id == id) else { return };
-    if g[i].state == State::Run { g[i].ctl.set(2); } else { let j = g.remove(i); drop(g); clean(&j); }
+    for mut j in l {
+        j.id = Job::new(&j.vid, &j.kind, PathBuf::new(), 0, "", false).id;
+        // việc đã xong mà tệp đã vào Thùng rác thì phải tải lại
+        if j.state != State::Done || j.files.iter().any(|f| !Path::new(f).is_file()) { reset(&mut j); j.go = true; j.files.clear(); }
+        j.made.retain(|f| Path::new(f).is_file());
+        if j.auto && j.state != State::Done { crate::feed::queued(&j); }
+        if !j.auto { mine.push(j.id); }
+        g.push(j);
+    }
+    drop(g);
+    if !mine.is_empty() { ORDERS.lock().unwrap().push(mine); }
     DIRTY.store(true, Relaxed);
 }
 pub fn clear_done() { q().retain(|j| j.state != State::Done); DIRTY.store(true, Relaxed); }
-pub fn retry_failed() { for j in q().iter_mut() { if j.state == State::Failed { reset(j); } } studio::forget(); HOLD.store(false, Relaxed); DIRTY.store(true, Relaxed); }
+pub fn retry_failed() { for j in q().iter_mut() { if j.state == State::Failed { reset(j); j.go = true; } } studio::forget(); DIRTY.store(true, Relaxed); }
 fn clean(j: &Job) {
     if j.state == State::Done { return; }
+    // việc khác của cùng video còn cần phần tải dở
+    if q().iter().any(|x| x.id != j.id && x.vid == j.vid && x.dir == j.dir && !matches!(x.state, State::Done | State::Failed)) { return; }
     let tag = format!("[{}]", j.vid);
     for e in std::fs::read_dir(&j.dir).into_iter().flatten().flatten() {
         let n = e.file_name().to_string_lossy().into_owned();
-        if n.contains(&tag) && n.contains(".co-") && (n.ends_with(".part") || n.ends_with(".map") || n.ends_with(".ytdl")) { let _ = std::fs::remove_file(e.path()); }
+        if n.contains(&tag) && n.contains(".co-") || n.contains(&format!("{tag}.live_chat.json.part")) { let _ = std::fs::remove_file(e.path()); }
     }
 }
 /// tiến độ chung cho thanh taskbar: (đang chạy, phần đã xong 0..1)
@@ -110,8 +195,11 @@ pub fn overall() -> (usize, f64) {
 }
 
 pub fn start(wake: impl Fn() + Send + Sync + 'static) {
-    let old: Vec<Job> = read_json(&file())["jobs"].as_array().into_iter().flatten().filter_map(Job::load).collect();
+    let v = read_json(&file());
+    let old: Vec<Job> = v["jobs"].as_array().into_iter().flatten().filter_map(Job::load).collect();
     if old.iter().any(|j| j.state == State::Wait) { HOLD.store(true, Relaxed); }
+    if v["hold"] == true { HOLD.store(true, Relaxed); HELD.store(true, Relaxed); }
+    *ORDERS.lock().unwrap() = v["orders"].as_array().into_iter().flatten().map(|l| l.as_array().into_iter().flatten().filter_map(Value::as_u64).collect()).collect();
     *q() = old;
     let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(wake);
     std::thread::Builder::new().name("hang-doi".into()).spawn(move || {
@@ -148,8 +236,10 @@ fn pump(wake: &Arc<dyn Fn() + Send + Sync>) {
     let run = g.iter().filter(|j| j.state == State::Run).count();
     let t = now();
     for _ in run..limit() {
-        let h = hold();
-        let Some(j) = g.iter_mut().find(|j| j.state == State::Wait && j.not_before <= t && (j.auto || !h)) else { break };
+        let (h, held) = (hold(), HELD.load(Relaxed));
+        // bản cũ của cùng video đang dừng dở: chờ nó dọn xong đã
+        let busy: Vec<(String, PathBuf)> = g.iter().filter(|j| j.state == State::Run && j.ctl.stop()).map(|j| (j.vid.clone(), j.dir.clone())).collect();
+        let Some(j) = g.iter_mut().find(|j| j.state == State::Wait && j.not_before <= t && (!h || j.go || j.auto && !held) && !busy.iter().any(|b| b.0 == j.vid && b.1 == j.dir)) else { break };
         j.state = State::Run;
         j.ctl = Default::default();
         (j.pct, j.speed, j.phase) = (-1.0, 0.0, t!("Đang chuẩn bị", "Preparing"));
@@ -165,14 +255,15 @@ fn finish(j: &Job, r: Result<Vec<PathBuf>, String>) {
     x.speed = 0.0;
     x.phase.clear();
     match r {
+        // huỷ đúng lúc vừa xong: vẫn là huỷ, tệp thì hỏi
+        _ if why == 2 => { let mut y = g.remove(i); y.state = State::Failed; drop(g); clean(&y); leave(&y); if y.auto { crate::feed::cancelled(&y); } DIRTY.store(true, Relaxed); return; }
         Ok(f) => {
             (x.state, x.pct) = (State::Done, 1.0);
             x.files = f.iter().map(|p| p.to_string_lossy().into_owned()).collect();
             log(t!("✔ Xong: {}", "✔ Done: {}"; x.name()));
             if x.auto { crate::feed::done(x); }
         }
-        Err(_) if why == 1 => x.state = State::Paused,
-        Err(_) if why == 2 => { let mut y = g.remove(i); y.state = State::Failed; drop(g); clean(&y); DIRTY.store(true, Relaxed); return; }
+        Err(_) if why == 1 => { x.state = State::Paused; if x.auto { crate::feed::queued(x); } }
         Err(_) if why == 3 => { x.state = State::Wait; if x.auto { crate::feed::queued(x); } }
         Err(e) => {
             log(t!("✘ Lỗi: {}: {e}", "✘ Failed: {}: {e}"; x.name()));
@@ -218,11 +309,15 @@ fn work(j: &Job) -> Result<Vec<PathBuf>, String> {
     if !writable(&j.dir) { return Err(t!("Không ghi được vào thư mục {}.", "Cannot write to the folder {}."; j.dir.display())); }
     if j.kind == "subs" { subs(j).map(|p| vec![p]) } else { video(j) }
 }
+/// ghi nhớ tệp do việc này tạo ra
+fn made(j: &Job, p: &Path) { let s = p.to_string_lossy().into_owned(); edit(j.id, |x| if !x.made.contains(&s) { x.made.push(s) }); }
 fn stopped(j: &Job) -> Result<(), String> { if j.ctl.stop() { Err("stop".into()) } else { Ok(()) } }
 
 fn put_srt(j: &Job, title: &str, segs: &[srt::Seg]) -> Result<PathBuf, String> {
     let p = j.dir.join(format!("{} [{}].srt", file_name(if title.is_empty() { &j.vid } else { title }), j.vid));
+    let had = p.is_file(); // ghi đè phụ đề cũ thì không coi là tệp của việc này
     write_atomic(&p, srt::write(segs).as_bytes()).map_err(|e| t!("Không ghi được {}: {e}", "Cannot write {}: {e}"; p.display()))?;
+    if !had { made(j, &p); }
     Ok(p)
 }
 /// Phụ đề: hỏi Studio của mọi tài khoản trước (có cả phụ đề chưa hiện ở trang xem), rồi tới trang xem.
@@ -347,9 +442,9 @@ fn video(j: &Job) -> Result<Vec<PathBuf>, String> {
     if j.kind.starts_with("all") || j.kind == "chat" {
         phase(j, t!("Đang tải live chat", "Downloading the live chat"), -1.0);
         let c = j.dir.join(format!("{stem}.live_chat.json"));
-        let r = if c.is_file() { Ok(c) } else { ytdlp::chat(&j.url(), &j.dir, &stem, &j.ctl, &|b| { edit(j.id, |x| { x.phase = t!("Đang tải live chat, {:.1} MB", "Downloading the live chat, {:.1} MB"; b / 1e6); }); }) };
+        let r = if c.is_file() { log(t!("Chat này đã có sẵn, dùng lại: {}", "This chat is already here, using it: {}"; c.display())); Ok(c) } else { ytdlp::chat(&j.url(), &j.dir, &stem, &j.ctl, &|b| { edit(j.id, |x| { x.phase = t!("Đang tải live chat, {:.1} MB", "Downloading the live chat, {:.1} MB"; b / 1e6); }); }).inspect(|c| made(j, c)) };
         match r {
-            Ok(c) => { if video_file.is_some() || j.kind == "chat" { let v = video_file.clone().unwrap_or_default(); *FILL.lock().unwrap() = Some((v.to_string_lossy().into(), c.to_string_lossy().into())); } out.push(c); }
+            Ok(c) => { if j.fill && (video_file.is_some() || j.kind == "chat") { let v = video_file.clone().unwrap_or_default(); *FILL.lock().unwrap() = Some((v.to_string_lossy().into(), c.to_string_lossy().into())); } out.push(c); }
             Err(_) if j.ctl.stop() => return Err("stop".into()),
             Err(e) if j.kind == "chat" => return Err(e),
             Err(e) => { log(t!("  ! Không tải được chat của {title} ({e}). Video vẫn được giữ.", "  ! Could not download the chat of {title} ({e}). The video is kept.")); edit(j.id, |x| x.msg = t!("Đã có video, không có chat: {e}", "Video saved, no chat: {e}")); }
@@ -394,6 +489,7 @@ fn one(j: &Job, info: &mut Value, stem: &str, want: &str) -> Result<PathBuf, Str
                         ffmpeg::merge(&parts[0], &parts[1], &src, formats::s(l[1], "protocol").contains("m3u8"), &j.ctl)?;
                         for p in &parts { let _ = std::fs::remove_file(p); }
                     } else { std::fs::rename(&parts[0], &src).map_err(|e| e.to_string())?; }
+                    made(j, &src);
                 }
                 Err(e) if j.ctl.stop() => return Err(e),
                 Err(e) if c.mode == "premium" && !ytdlp::is_net(&e) => { log(t!("  ! Không tải được bản Premium ({e}). Chuyển sang bản thường…", "  ! Could not download the Premium format ({e}). Using a normal format…")); premium = false; continue; }
@@ -410,6 +506,7 @@ fn convert(j: &Job, src: &Path, fin: &Path, dur: f64) -> Result<PathBuf, String>
     let _g = loop { if let Ok(g) = ffmpeg::ONE.try_lock() { break g; } j.ctl.sleep(300); stopped(j)?; };
     let last = AtomicU64::new(0);
     ffmpeg::to_h264(src, fin, dur, &j.ctl, &|p| if now_ms() - last.load(Relaxed) > 300 { last.store(now_ms(), Relaxed); phase(j, t!("Đang đổi sang H.264", "Converting to H.264"), p); })?;
+    made(j, fin);
     if j.del_src { let _ = std::fs::remove_file(src); }
     Ok(fin.to_path_buf())
 }
@@ -500,4 +597,53 @@ pub fn check(url: &str, max_h: u32, want: &str) -> Result<String, String> {
     };
     log(&v);
     Ok(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Các luật của hoàn tác, chạy trong một hàm vì hàng đợi là biến chung của app.
+    #[test]
+    fn hoan_tac() {
+        CLI.store(true, Relaxed);
+        let d = std::env::temp_dir().join(format!("co-ht-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = |n: &str| { let p = d.join(n); std::fs::write(&p, "x").unwrap(); p.to_string_lossy().into_owned() };
+        let job = |v: &str| Job::new(v, "chat", d.clone(), 0, "", false);
+        // chat đang dở: hoàn tác xoá phần dở, không hỏi gì
+        let part = f("A [aaaaaaaaaaa].live_chat.json.part");
+        assert_eq!(add(vec![job("aaaaaaaaaaa"), job("bbbbbbbbbbb")]), 2);
+        assert_eq!(last_order().unwrap().0, 2);
+        undo();
+        assert!(list().is_empty() && !Path::new(&part).exists() && leftover().is_empty());
+        // lấy lại đủ hai việc, rồi lại hoàn tác được
+        assert_eq!(dropped().0, 2);
+        restore();
+        assert!(list().len() == 2 && list().iter().all(|j| j.state == State::Wait) && last_order().unwrap().0 == 2);
+        // việc đã xong: tệp do app tải thì hỏi, tệp có từ trước thì không bao giờ đụng tới
+        let (new, old) = (f("B [bbbbbbbbbbb].live_chat.json"), f("A [aaaaaaaaaaa].live_chat.json"));
+        for j in q().iter_mut() { j.state = State::Done; j.files = vec![if j.vid.starts_with('b') { new.clone() } else { old.clone() }]; if j.vid.starts_with('b') { j.made = vec![new.clone()]; } }
+        undo();
+        assert_eq!(leftover(), [new.clone()]);
+        assert!(Path::new(&new).exists() && list().is_empty());
+        settle(false);
+        assert!(Path::new(&new).exists() && Path::new(&old).exists() && leftover().is_empty());
+        // hai việc cùng video: huỷ một thì phần dở của việc kia còn nguyên
+        let p2 = f("C [ccccccccccc].co-137.mp4.part");
+        let mut v = job("ccccccccccc"); v.kind = "video".into();
+        add(vec![job("ccccccccccc"), v]);
+        remove(list()[0].id);
+        assert!(Path::new(&p2).exists());
+        remove(list()[0].id);
+        assert!(!Path::new(&p2).exists() && last_order().is_none());
+        // lưu và đọc lại
+        let mut j = job("ddddddddddd"); (j.state, j.auto, j.made, j.fill) = (State::Paused, true, vec!["m".into()], false);
+        let k = Job::load(&j.save()).unwrap();
+        assert!(k.state == State::Paused && k.auto && k.made == ["m"] && !k.fill);
+        // Tạm dừng tất cả: việc đang chạy về chờ, việc mới cũng chờ
+        set_hold(true);
+        add(vec![job("eeeeeeeeeee")]);
+        assert!(!list()[0].go && hold());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

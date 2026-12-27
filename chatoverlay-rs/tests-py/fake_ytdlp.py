@@ -10,8 +10,11 @@ v=a[-1].split("v=")[-1]
 if "--sub-langs" in a:
     o=a[a.index("-o")+1].replace("%(ext)s","live_chat.json").replace("%%","%")
     if v=="NOCHATvideo": sys.exit(0)
-    for i in range(3): print("CHATP",i*900000,flush=True); time.sleep(.1)
-    open(o,"w").write('{"x":1}\n'); sys.exit(0)
+    # nhu yt-dlp that: ghi noi vao tep .part da co, khong tai tiep duoc cho do
+    n=int(os.environ.get("FAKE_CHAT","3"))
+    with open(o+".part","a") as f:
+        for i in range(n): f.write('{"x":%d}\n'%i); f.flush(); print("CHATP",i*900000,flush=True); time.sleep(.1)
+    os.replace(o+".part",o); sys.exit(0)
 if "-J" in a:
     if v=="PRIVATEoth1": print("ERROR: [youtube] PRIVATEoth1: Private video. Sign in if you've been granted access to this video",file=sys.stderr); sys.exit(1)
     if v=="NETDROPvid1": print("ERROR: [youtube] x: Unable to download API page: EOF occurred in violation of protocol (_ssl.c:997)",file=sys.stderr); sys.exit(1)

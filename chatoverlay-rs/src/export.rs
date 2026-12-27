@@ -379,12 +379,13 @@ mod tests {
     }
     #[test]
     fn dat_ten() {
-        let mut o = Opt { chat: "/a/b.live_chat.json".into(), ..Default::default() };
-        assert_eq!(output(&o), PathBuf::from("/a/b_chat_overlay.mov"));
+        let d = std::env::temp_dir().join("a");
+        let mut o = Opt { chat: d.join("b.live_chat.json").to_string_lossy().into_owned().into(), ..Default::default() };
+        assert_eq!(output(&o), d.join("b_chat_overlay.mov"));
         o.start = 65.0; o.fmt = "burn".into();
-        assert_eq!(output(&o), PathBuf::from("/a/b_chat_burned_0h01m05s-end.mp4"));
+        assert_eq!(output(&o), d.join("b_chat_burned_0h01m05s-end.mp4"));
         o.output = "x.avi".into();
-        assert_eq!(output(&o), PathBuf::from("/a/x.avi.mp4"));
+        assert_eq!(output(&o), d.join("x.avi.mp4"));
         assert_eq!(parse_time("1:02:03.5"), Some(3723.5));
     }
 }

@@ -148,6 +148,8 @@ impl ChatTab {
         });
     }
     pub fn picked(&mut self, which: u8, p: PathBuf) { let s = p.to_string_lossy().into_owned(); match which { 0 => self.chat = s, 1 => self.video = s, _ => self.output = s } }
+    /// tệp vừa vào Thùng rác thì bỏ khỏi các ô
+    pub fn forget(&mut self, l: &[String]) { for s in [&mut self.chat, &mut self.video] { if l.contains(s) && !is_file(s) { s.clear(); } } }
     /// kéo thả file vào cửa sổ
     pub fn drop(&mut self, p: &Path) -> bool {
         let e = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -169,20 +171,23 @@ impl ChatTab {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             card(ui, |ui| {
                 row(ui, t!("Link YouTube", "YouTube link"), |ui| {
-                    let id = video_id(self.url.trim());
-                    if ui.add_enabled(id.is_some(), egui::Button::new(t!("Tải chat", "Download chat"))).clicked() {
-                        jobs::add(vec![jobs::Job::new(&id.unwrap(), "chat", st::dir("download_dir"), 0, "", false)]);
-                        jobs::set_hold(false);
+                    let ids = video_ids(&self.url);
+                    let n = ids.len();
+                    let mut go = ui.add_enabled(n > 0, egui::Button::new(if n > 1 { t!("Tải {n} chat", "Download {n} chats") } else { t!("Tải chat", "Download chat") })).clicked();
+                    let r = field(ui, &mut self.url, hint(t!("https://www.youtube.com/watch?v=…  dán được nhiều link", "https://www.youtube.com/watch?v=…  several links are fine")));
+                    go |= n > 0 && r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if go {
+                        let k = jobs::add(ids.iter().map(|v| { let mut j = jobs::Job::new(v, "chat", st::dir("download_dir"), 0, "", false); j.fill = n == 1; j }).collect());
                         self.url.clear();
-                        note = Some((t!("Đang tải chat, xong sẽ tự điền vào ô File chat. Tiến độ ở tab Tải video.", "Downloading the chat; it fills the Chat file box when done. Progress is on the Download video tab."), 1));
+                        note = Some(if k == 0 { (t!("Chat này đang có trong hàng đợi rồi.", "This chat is already in the queue."), 0) } else if n == 1 { (t!("Đã thêm vào hàng đợi. Tải xong sẽ tự điền vào ô File chat. Nhầm thì bấm Hoàn tác.", "Added to the queue. It fills the Chat file box when done. Press Undo if it was a mistake."), 1) } else { (t!("Đã thêm {k} chat vào hàng đợi. Xong thì bấm Dùng file này để chọn. Nhầm thì bấm Hoàn tác.", "Added {k} chats to the queue. Press Use this file on the one you need. Press Undo if it was a mistake."), 1) });
                     }
-                    field(ui, &mut self.url, hint("https://www.youtube.com/watch?v=…"));
                 });
                 self.file(ui, t!("File chat", "Chat file"), 0, bus);
                 self.file(ui, t!("Video gốc (tuỳ chọn)", "Source video (optional)"), 1, bus);
                 self.file(ui, t!("Lưu thành", "Save as"), 2, bus);
             });
             ui.add_space(4.0);
+            if let Some(n) = crate::app::queue(ui, true) { note = Some(n); }
             let total = ui.available_width();
             let left = (total * 0.44).clamp(330.0, 460.0);
             ui.horizontal_top(|ui| {

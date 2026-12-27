@@ -7,10 +7,13 @@ CÀI
 2. Chạy ChatOverlay.exe. Lần đầu app tự lấy cài đặt của bản cũ.
 3. Cập nhật tiện ích Chrome: mở chrome://extensions, xoá "ChatOverlay Cookie Export" cũ, bấm "Load unpacked"
    rồi chọn thư mục browser-extension trong thư mục vừa giải nén. Nhiều hồ sơ Chrome thì làm ở từng hồ sơ.
-   Bản 2.0.1 có tiện ích mới (1.3), nên bạn làm lại bước này dù đã làm với bản trước.
+   Đã cài tiện ích 1.3 (đi kèm bản 2.0.1) thì chỉ cần trỏ lại tới thư mục mới nếu bạn xoá thư mục cũ.
 
 KHUNG CHAT
 1. Tab Khung chat: chọn file chat (hoặc dán link YouTube rồi bấm Tải chat) và video gốc. Kéo thả file vào cửa sổ cũng được.
+   Tải chat đi qua hàng đợi ngay bên dưới, dán được nhiều link một lúc:
+   - "Tạm dừng" hoặc "Huỷ" từng video, "Tạm dừng tất cả" cho cả hàng đợi. Chat tạm dừng rồi tiếp tục thì tải lại từ đầu.
+   - Thêm nhầm thì bấm "Hoàn tác". Huỷ nhầm thì bấm "Lấy lại". File đã tải xong thì app hỏi giữ hay bỏ, file có sẵn từ trước không bị đụng tới.
 2. Bấm "Xem thử" để thấy khung chat ngay trên hình. Đổi cài đặt thì ảnh tự vẽ lại.
 3. Bấm "Xuất video".
 
