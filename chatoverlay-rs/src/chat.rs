@@ -162,6 +162,29 @@ pub fn load(path: &Path, log: &dyn Fn(String)) -> Result<(Vec<Msg>, usize), Stri
     Ok((msgs, d))
 }
 
+/// Mốc giây của từng tin, đọc lướt cho trục thời gian. Chỉ dò chữ nên nhanh và không tốn bộ nhớ như `load`.
+pub fn beat(path: &Path) -> Vec<f32> {
+    use std::io::BufRead;
+    let Ok(f) = std::fs::File::open(path) else { return vec![] };
+    let mut o = vec![];
+    let (mut r, mut l) = (std::io::BufReader::with_capacity(1 << 18, f), vec![]);
+    let find = |h: &[u8], n: &[u8]| h.windows(n.len()).position(|w| w == n);
+    loop {
+        l.clear();
+        if r.read_until(b'\n', &mut l).unwrap_or(0) == 0 { break; }
+        const K: &[u8] = b"\"videoOffsetTimeMsec\"";
+        if find(&l, b"\"addChatItemAction\"").is_none() || !["TextMessage", "PaidMessage", "PaidSticker", "Membership", "SponsorshipsGift"].iter().any(|k| find(&l, format!("liveChat{k}").as_bytes()).is_some()) { continue; }
+        // mốc nằm ở cuối dòng
+        let Some(i) = l.windows(K.len()).rposition(|w| w == K) else { continue };
+        let n: String = l[i + K.len()..].iter().skip_while(|c| !c.is_ascii_digit() && **c != b'-').take_while(|c| c.is_ascii_digit() || **c == b'-').map(|c| *c as char).collect();
+        if let Ok(v) = n.parse::<f64>() { o.push((v / 1000.0) as f32); }
+    }
+    // khuôn khác (mảng JSON, thiếu mốc): đọc đủ như lúc xuất
+    if o.is_empty() { o = load(path, &|_| {}).map(|m| m.0.iter().map(|m| m.t as f32).collect()).unwrap_or_default(); }
+    o.sort_by(f32::total_cmp);
+    o
+}
+
 /// Mỗi tin hiện sau tin trước ít nhất `gap` giây; đợt dồn được dàn đều quanh mốc thật (trung bình lượt xuôi và lượt ngược).
 /// Returns (max late, max early).
 pub fn schedule(m: &mut [Msg], min_gap: f64, anim: f64, max_lag: f64, offset: f64) -> (f64, f64) {

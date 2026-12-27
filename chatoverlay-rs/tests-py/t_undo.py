@@ -71,9 +71,8 @@ check("mo lai van tam dung viec app khac",jobs()["PUBLICvid01"]["state"]=="pause
 click("x-PUBLICvid01"); time.sleep(6.5); check("huy, khong tu nhan lai",not jobs() and st()["state"]=="failed" and "huỷ" in st()["err"] and not os.listdir(h+"/v"),(st(),os.listdir(h+"/v"))); shot("app-khac-huy")
 Q(int(time.time())+2); check("thu lai ben app kia",wait(lambda:st()["state"]=="running",15),st())
 # 7. hang doi dai van nam duoi cung, khong day nut Xuat video di; thu gon va mo lai
-cls(); os.path.exists(D+"hang-doi.json") and os.remove(D+"hang-doi.json"); json.dump(dict(enabled=False,items=[]),open(D+"auto-queue.json","w")); opn(); time.sleep(.5); pos=lambda:json.load(open(T+"/pos.json")); a=pos()
-click("all") if False else None
-add(*[f"NOSUBS{i:05d}" for i in range(14)]); time.sleep(1); b=pos(); shot("dai"); check("Xuat video dung yen",a["export"]==b["export"] and b["export"][1]<b["undo"][1],(a,b))
+cls(); os.path.exists(D+"hang-doi.json") and os.remove(D+"hang-doi.json"); json.dump(dict(enabled=False,items=[]),open(D+"auto-queue.json","w")); opn(); time.sleep(.5); pos=lambda:json.load(open(T+"/pos.json"))
+add(*[f"NOSUBS{i:05d}" for i in range(5)]); time.sleep(1); a=pos(); add(*[f"NOSUBS{i:05d}" for i in range(5,16)]); time.sleep(1); b=pos(); shot("dai"); check("Xuat video dung yen",a["export"]==b["export"] and b["export"][1]<b["undo"][1],(a,b))
 u=b["undo"][1]; click("fold"); time.sleep(.5); shot("thu-gon"); c=pos(); check("thu gon tra cho cho cai dat",c["undo"][1]>u+100,(b,c)); click("fold"); time.sleep(.4); check("mo lai",pos()["undo"][1]==u)
 if len(sys.argv)>2: print("anh o",SHOT)
 print(f"dat {ok}, hong {bad}"); cls(); sys.exit(bad>0)

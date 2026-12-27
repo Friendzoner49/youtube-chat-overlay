@@ -1,4 +1,4 @@
-CHATOVERLAY 2.0 (BẢN RUST, THỬ NGHIỆM)
+CHATOVERLAY 2.1 (BẢN RUST, THỬ NGHIỆM)
 
 Bản này chạy song song với ChatOverlay 1.3.x và làm được hết các việc của bản cũ.
 
@@ -10,12 +10,16 @@ CÀI
    Đã cài tiện ích 1.3 (đi kèm bản 2.0.1) thì chỉ cần trỏ lại tới thư mục mới nếu bạn xoá thư mục cũ.
 
 KHUNG CHAT
-1. Tab Khung chat: chọn file chat (hoặc dán link YouTube rồi bấm Tải chat) và video gốc. Kéo thả file vào cửa sổ cũng được.
-   Tải chat đi qua hàng đợi ngay bên dưới, dán được nhiều link một lúc:
-   - "Tạm dừng" hoặc "Huỷ" từng video, "Tạm dừng tất cả" cho cả hàng đợi. Chat tạm dừng rồi tiếp tục thì tải lại từ đầu.
-   - Thêm nhầm thì bấm "Hoàn tác". Huỷ nhầm thì bấm "Lấy lại". File đã tải xong thì app hỏi giữ hay bỏ, file có sẵn từ trước không bị đụng tới.
-2. Bấm "Xem thử" để thấy khung chat ngay trên hình. Đổi cài đặt thì ảnh tự vẽ lại.
-3. Bấm "Xuất video".
+1. Ô "Chat": chọn file chat, kéo thả file vào cửa sổ, hoặc dán link YouTube rồi bấm Tải chat. Ô "Video": chọn video gốc nếu có.
+2. Hình xem thử tự hiện và tự vẽ lại khi đổi cài đặt. Bấm một trong sáu chấm trên hình để dời khung chat.
+3. Trục thời gian dưới hình: cột cao là lúc chat đông. Bấm hoặc kéo trên trục để xem chỗ khác.
+   Kéo hai thanh ở hai đầu để chọn đoạn cần xuất, hoặc gõ giờ vào ô Bắt đầu và Kết thúc.
+4. Cột bên phải là cài đặt, những ô ít dùng nằm trong "Tuỳ chỉnh thêm". Xong thì bấm "Xuất video".
+
+HÀNG ĐỢI (dưới cùng ở tab Khung chat, Phụ đề, Tải video)
+- "Tạm dừng" hoặc "Huỷ" từng video, "Tạm dừng tất cả" cho cả hàng đợi. Chat tạm dừng rồi tiếp tục thì tải lại từ đầu.
+- Thêm nhầm thì bấm "Hoàn tác". Huỷ nhầm thì bấm "Lấy lại". File đã tải xong thì app hỏi giữ hay bỏ, file có sẵn từ trước không bị đụng tới.
+- Cần thêm chỗ cho hình thì bấm "Thu gọn".
 
 LẤY PHỤ ĐỀ
 1. Mở Chrome, đăng nhập các tài khoản YouTube cần dùng, chờ khoảng một phút.
@@ -26,7 +30,7 @@ TẢI VIDEO
 Dán nhiều link, bấm "Thêm vào hàng đợi". App tự chọn bản nét nhất và tải nhiều video cùng lúc.
 
 NẾU LỖI
-Bấm Nhật ký ở góc dưới, bấm "Chép nhật ký" rồi gửi. Nhật ký không chứa cookie.
+Bấm "Nhật ký" ở hàng đợi hoặc trong Cài đặt, bấm "Chép nhật ký" rồi gửi. Nhật ký không chứa cookie.
 
 RIÊNG TƯ
 Cookie chỉ nằm trên máy này và chỉ gửi tới youtube.com. App chỉ đọc từ YouTube Studio, không sửa gì trên kênh.

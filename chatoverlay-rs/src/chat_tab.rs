@@ -12,18 +12,31 @@ fn num_label(k: &str) -> String {
     match k {
         "max_messages" => t!("Số tin tối đa", "Max messages"), "font_size" => t!("Cỡ chữ (px)", "Font size (px)"), "box_width" => t!("Rộng khung (px)", "Box width (px)"),
         "box_height" => t!("Cao khung (0 = tự động)", "Box height (0 = auto)"), "min_gap" => t!("Giãn cách tối thiểu (giây)", "Min gap (s)"), "anim" => t!("Hiệu ứng trượt (giây)", "Slide animation (s)"),
-        "max_lines" => t!("Số dòng tối đa mỗi tin", "Max lines per message"), "hide_after" => t!("Tự ẩn tin sau (giây, 0 = không)", "Hide after (s, 0 = never)"), "frame_size" => t!("Khung hình (trống = theo video)", "Frame size (blank = video)"),
-        "fps" => t!("FPS (trống = theo video)", "FPS (blank = video)"), "offset" => t!("Dời thời gian (giây)", "Time offset (s)"), "start" => t!("Bắt đầu", "Start"), _ => t!("Kết thúc (trống = hết)", "End (blank = to the end)"),
+        "max_lines" => t!("Số dòng tối đa mỗi tin", "Max lines per message"), "hide_after" => t!("Tự ẩn sau (giây, 0 = không)", "Hide after (s, 0 = never)"), "frame_size" => t!("Khung hình", "Frame size"),
+        "fps" => "FPS".into(), "offset" => t!("Dời thời gian (giây)", "Time offset (s)"), "start" => t!("Bắt đầu", "Start"), _ => t!("Kết thúc", "End"),
     }
 }
 #[derive(Default)]
 struct Shared { ctl: Ctl, now: Mutex<(String, f64)>, end: Mutex<Option<Result<PathBuf, Fail>>>, done: AtomicBool }
+/// nhịp chat cho trục thời gian: mốc của từng tin và độ dài của trục
+#[derive(Default)]
+struct Beat { times: Vec<f32>, dur: f64, key: String, fresh: bool, /// số cột đã đếm, theo (số cột, dời giờ)
+    bins: Vec<u32>, of: (usize, i64) }
+/// đang kéo gì trên trục thời gian
+#[derive(Default, Clone, Copy, PartialEq)]
+enum Grab { #[default] None, Start, End, At }
+/// sáu chỗ đặt khung chat: (tên trong cài đặt, vị trí trên hình)
+const SPOTS: [(&str, f32, f32); 6] = [("top-left", 0.03, 0.075), ("left", 0.03, 0.5), ("bottom-left", 0.03, 0.925), ("top-right", 0.97, 0.075), ("right", 0.97, 0.5), ("bottom-right", 0.97, 0.925)];
+fn spot_name(k: &str) -> String {
+    match k { "top-left" => t!("Trên, trái", "Top left"), "left" => t!("Giữa, trái", "Middle left"), "top-right" => t!("Trên, phải", "Top right"), "right" => t!("Giữa, phải", "Middle right"), "bottom-right" => t!("Dưới, phải", "Bottom right"), _ => t!("Dưới, trái", "Bottom left") }
+}
+fn clock(t: f64) -> String { let t = t.max(0.0).round() as i64; if t >= 3600 { format!("{}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60) } else { format!("{}:{:02}", t / 60, t % 60) } }
 struct Shot { im: Option<Result<Img, Fail>>, key: String }
 #[derive(Default)]
 pub struct ChatTab {
     pub url: String, pub chat: String, pub video: String, output: String, nums: HashMap<&'static str, String>, at: String,
     run: Option<(Arc<Shared>, Opt, std::thread::JoinHandle<()>)>, out: Option<PathBuf>, ask: Option<(String, Opt, bool)>,
-    shot: Arc<Mutex<Option<Shot>>>, shooting: Option<Arc<Ctl>>, tex: Option<egui::TextureHandle>, pic: Option<Arc<Img>>, shown: String, seen: (String, Option<Instant>), trust: String,
+    shot: Arc<Mutex<Option<Shot>>>, shooting: Option<Arc<Ctl>>, tex: Option<egui::TextureHandle>, beat: Arc<Mutex<Beat>>, beat_for: String, grab: Grab, pic: Option<Arc<Img>>, shown: String, seen: (String, Option<Instant>), trust: String,
 }
 fn is_file(s: &str) -> bool { !s.trim().is_empty() && expand(s).is_file() }
 
@@ -134,17 +147,40 @@ impl ChatTab {
     }
     fn save(&self) { for &(k, d, keep) in &NUMS { if keep && self.nums[k] != st::text(k, d) { st::set(k, json!(self.nums[k].trim())); } } if self.at != st::text("preview_at", "5:00") { st::set("preview_at", json!(self.at.trim())); } }
 
-    fn file(&mut self, ui: &mut Ui, label: String, which: u8, app: &Bus) {
-        row(ui, label, |ui| {
-            if ui.button(t!("Chọn…", "Browse…")).clicked() {
-                let cur = match which { 0 => &self.chat, 1 => &self.video, _ => &self.output };
-                let dir = expand(cur).parent().filter(|p| p.is_dir()).map(Path::to_path_buf).or_else(|| expand(&self.chat).parent().filter(|p| p.is_dir()).map(Path::to_path_buf)).unwrap_or_else(|| st::dir("download_dir"));
-                app.send(move || { let d = rfd::FileDialog::new().set_directory(dir);
-                    Msg::File(which, match which { 0 => d.add_filter("Live chat", &["json"]).pick_file(), 1 => d.add_filter("Video", &["mp4", "mkv", "webm", "mov"]).pick_file(), _ => d.save_file() }) });
-            }
-            let h: String = match which { 0 => "….live_chat.json".into(), 1 => t!("để trống thì dùng khung 1920x1080", "blank uses a 1920x1080 frame"), _ => t!("trống = tự đặt tên cạnh file chat", "blank = named next to the chat file") };
-            let s = match which { 0 => &mut self.chat, 1 => &mut self.video, _ => &mut self.output };
-            field(ui, s, hint(h));
+    fn browse(&self, which: u8, app: &Bus) {
+        let cur = match which { 0 => &self.chat, 1 => &self.video, _ => &self.output };
+        let dir = expand(cur).parent().filter(|p| p.is_dir()).map(Path::to_path_buf).or_else(|| expand(&self.chat).parent().filter(|p| p.is_dir()).map(Path::to_path_buf)).unwrap_or_else(|| st::dir("download_dir"));
+        app.send(move || { let d = rfd::FileDialog::new().set_directory(dir);
+            Msg::File(which, match which { 0 => d.add_filter("Live chat", &["json"]).pick_file(), 1 => d.add_filter("Video", &["mp4", "mkv", "webm", "mov"]).pick_file(), _ => d.save_file() }) });
+    }
+    /// Ô nguồn: lúc thường chỉ hiện tên tệp cho gọn, bấm vào thì hiện đủ đường dẫn để sửa hay dán.
+    fn chip(&mut self, ui: &mut Ui, which: u8, w: f32, app: &Bus) {
+        let (label, h) = if which == 0 { ("Chat".to_string(), t!("chọn hoặc kéo thả file .json", "pick or drop a .json file")) } else { ("Video".to_string(), t!("không bắt buộc", "optional")) };
+        ui.allocate_ui_with_layout(Vec2::new(w, 34.0), Layout::left_to_right(Align::Center), |ui| {
+            egui::Frame::new().fill(th().card).stroke(egui::Stroke::new(1.0_f32, th().line)).corner_radius(5).inner_margin(Margin { left: 11, right: 3, top: 2, bottom: 2 }).show(ui, |ui| {
+                ui.set_width(w - 14.0);
+                ui.spacing_mut().interact_size.y = 28.0;
+                ui.label(small(label));
+                let s = if which == 0 { &mut self.chat } else { &mut self.video };
+                let empty = s.trim().is_empty();
+                let mut go = false;
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    go = ui.add(egui::Button::new(RichText::new(if empty { t!("Chọn", "Browse") } else { t!("Đổi", "Change") }).size(13.0)).min_size(Vec2::new(0.0, 27.0))).clicked();
+                    let id = ui.id().with(("chip", which));
+                    let mut name = Path::new(s.trim()).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    let bad = !empty && !is_file(s);
+                    let edit = ui.memory(|m| m.has_focus(id));
+                    // tên dài: cắt bằng dấu ba chấm thay vì đứt ngang chữ
+                    let (room, font) = (ui.available_width() - 12.0, egui::TextStyle::Body.resolve(ui.style()));
+                    let wide = |s: &str| ui.fonts(|f| f.layout_no_wrap(s.into(), font.clone(), th().ink).size().x);
+                    let full = wide(&name);
+                    if !edit && full > room && room > 40.0 { let mut c: Vec<char> = name.chars().collect(); c.truncate((c.len() as f32 * room / full) as usize); while c.len() > 1 && wide(&format!("{}…", c.iter().collect::<String>())) > room { c.pop(); } name = c.into_iter().collect::<String>() + "…"; }
+                    let e = egui::TextEdit::singleline(if edit { s } else { &mut name }).id(id).frame(false).hint_text(hint(h)).desired_width(ui.available_width()).margin(Margin::symmetric(4, 5)).text_color(if bad && !edit { th().bad } else { th().ink });
+                    let q = mark(if which == 0 { "chat" } else { "video" }, ui.add(e));
+                    if !edit && !empty { q.on_hover_text(if bad { t!("Không thấy file này: {s}", "This file is missing: {s}") } else { s.clone() }); }
+                });
+                if go { self.browse(which, app); }
+            });
         });
     }
     pub fn picked(&mut self, which: u8, p: PathBuf) { let s = p.to_string_lossy().into_owned(); match which { 0 => self.chat = s, 1 => self.video = s, _ => self.output = s } }
@@ -156,44 +192,50 @@ impl ChatTab {
         if e == "json" { self.picked(0, p.into()); } else if ["mp4", "mkv", "webm", "mov"].contains(&e.as_str()) { self.picked(1, p.into()); } else { return false; }
         true
     }
-    fn number(&mut self, ui: &mut Ui, k: &'static str, w: f32) {
-        ui.allocate_ui_with_layout(Vec2::new(w, 30.0), Layout::left_to_right(Align::Center), |ui| {
-            ui.set_min_width(w);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add(egui::TextEdit::singleline(self.nums.get_mut(k).unwrap()).desired_width(76.0).margin(Margin::symmetric(8, 6)));
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(num_label(k)).truncate()));
-            });
-        });
+    fn number(&mut self, ui: &mut Ui, k: &'static str) {
+        line(ui, num_label(k), |ui| { let auto = matches!(k, "frame_size" | "fps"); ui.add(egui::TextEdit::singleline(self.nums.get_mut(k).unwrap()).hint_text(hint(if auto { t!("theo video", "as video") } else { String::new() })).desired_width(if auto { 88.0 } else { 52.0 }).horizontal_align(Align::Max).margin(Margin::symmetric(9, 5))); });
     }
     pub fn ui(&mut self, ui: &mut Ui, bus: &Bus) -> Option<(String, u8)> {
         let ctx = ui.ctx().clone();
         let mut note = None;
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            card(ui, |ui| {
-                row(ui, t!("Link YouTube", "YouTube link"), |ui| {
-                    let ids = video_ids(&self.url);
-                    let n = ids.len();
-                    let mut go = ui.add_enabled(n > 0, egui::Button::new(if n > 1 { t!("Tải {n} chat", "Download {n} chats") } else { t!("Tải chat", "Download chat") })).clicked();
-                    let r = crate::app::mark("link", field(ui, &mut self.url, hint(t!("https://www.youtube.com/watch?v=…  dán được nhiều link", "https://www.youtube.com/watch?v=…  several links are fine"))));
-                    go |= n > 0 && r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    if go {
-                        let k = jobs::add(ids.iter().map(|v| { let mut j = jobs::Job::new(v, "chat", st::dir("download_dir"), 0, "", false); j.fill = n == 1; j }).collect());
-                        self.url.clear();
-                        note = Some(if k == 0 { (t!("Chat này đang có trong hàng đợi rồi.", "This chat is already in the queue."), 0) } else if n == 1 { (t!("Đã thêm vào hàng đợi. Tải xong sẽ tự điền vào ô File chat. Nhầm thì bấm Hoàn tác.", "Added to the queue. It fills the Chat file box when done. Press Undo if it was a mistake."), 1) } else { (t!("Đã thêm {k} chat vào hàng đợi. Xong thì bấm Dùng file này để chọn. Nhầm thì bấm Hoàn tác.", "Added {k} chats to the queue. Press Use this file on the one you need. Press Undo if it was a mistake."), 1) });
-                    }
-                });
-                self.file(ui, t!("File chat", "Chat file"), 0, bus);
-                self.file(ui, t!("Video gốc (tuỳ chọn)", "Source video (optional)"), 1, bus);
-                self.file(ui, t!("Lưu thành", "Save as"), 2, bus);
-            });
-            ui.add_space(4.0);
-            let total = ui.available_width();
-            let left = (total * 0.44).clamp(330.0, 460.0);
+        ui.spacing_mut().item_spacing = Vec2::new(10.0, 10.0);
+        let w = ui.available_width();
+        let wide = w > 960.0;
+        ui.horizontal(|ui| {
+            let ids = video_ids(&self.url);
+            let n = ids.len();
+            let r = mark("link", ui.add(egui::TextEdit::singleline(&mut self.url).hint_text(hint(t!("Dán link YouTube, nhiều link cũng được", "Paste YouTube links, several are fine"))).desired_width(if wide { w * 0.25 } else { w - 160.0 }).margin(Margin::symmetric(11, 8))));
+            let mut go = ui.add_enabled(n > 0, egui::Button::new(if n > 1 { t!("Tải {n} chat", "Download {n} chats") } else { t!("Tải chat", "Download chat") }).min_size(Vec2::new(0.0, 34.0))).clicked();
+            go |= n > 0 && r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if go {
+                let k = jobs::add(ids.iter().map(|v| { let mut j = jobs::Job::new(v, "chat", st::dir("download_dir"), 0, "", false); j.fill = n == 1; j }).collect());
+                self.url.clear();
+                note = Some(if k == 0 { (t!("Chat này đang có trong hàng đợi rồi.", "This chat is already in the queue."), 0) } else if n == 1 { (t!("Đã thêm vào hàng đợi. Tải xong sẽ tự điền vào ô Chat. Nhầm thì bấm Hoàn tác.", "Added to the queue. It fills the Chat box when done. Press Undo if it was a mistake."), 1) } else { (t!("Đã thêm {k} chat vào hàng đợi. Xong thì bấm Dùng file này để chọn. Nhầm thì bấm Hoàn tác.", "Added {k} chats to the queue. Press Use this file on the one you need. Press Undo if it was a mistake."), 1) });
+            }
+            if wide { let left = ui.available_width() - 10.0; self.chip(ui, 0, left * 0.58, bus); self.chip(ui, 1, left * 0.42, bus); }
+        });
+        if !wide { ui.horizontal(|ui| { self.chip(ui, 0, (w - 10.0) * 0.58, bus); self.chip(ui, 1, (w - 10.0) * 0.42, bus); }); }
+        self.listen(&ctx);
+        // cửa sổ quá thấp thì cuộn, chứ không bóp méo hình
+        egui::ScrollArea::vertical().id_salt("khung").auto_shrink([false, false]).show(ui, |ui| {
+            let h = ui.available_height().max(TL + 10.0 + 120.0);
+            let side = side_width(w);
             ui.horizontal_top(|ui| {
-                ui.allocate_ui_with_layout(Vec2::new(left, 0.0), Layout::top_down(Align::Min), |ui| card(ui, |ui| self.options(ui)));
-                ui.allocate_ui_with_layout(Vec2::new(total - left - 8.0, 0.0), Layout::top_down(Align::Min), |ui| card(ui, |ui| if let Some(n) = self.right(ui, &ctx) { note = Some(n); }));
+                ui.spacing_mut().item_spacing.x = 12.0;
+                ui.allocate_ui_with_layout(Vec2::new(ui.available_width() - side - 12.0, h), Layout::top_down(Align::Min), |ui| {
+                    if let Some(n) = self.stage(ui, h - TL - 10.0) { note = Some(n); }
+                    if let Some(n) = self.timeline(ui, &ctx) { note = Some(n); }
+                });
+                ui.allocate_ui_with_layout(Vec2::new(side, h), Layout::top_down(Align::Min), |ui| if let Some(n) = self.inspector(ui, &ctx, h, bus) { note = Some(n); });
             });
         });
+        // đổi cài đặt, chọn file hay dời kim là hình tự vẽ lại, sau khi ngừng chỉnh nửa giây
+        if is_file(&self.chat) && self.ask.is_none() && self.grab == Grab::None {
+            let k = self.key();
+            if k != self.seen.0 { self.seen = (k, Some(Instant::now())); }
+            else if !k.is_empty() && k != self.shown && self.shooting.is_none() && self.seen.1.is_some_and(|t| t.elapsed() > Duration::from_millis(350)) { note = self.start(&ctx, true).or(note); }
+            if !self.seen.0.is_empty() && self.seen.0 != self.shown { ctx.request_repaint_after(Duration::from_millis(120)); }
+        }
         if let Some((w, mut o, preview)) = self.ask.take() {
             let mut keep = true;
             egui::Modal::new("cap".into()).frame(modal(&ctx)).show(&ctx, |ui| {
@@ -209,83 +251,226 @@ impl ChatTab {
         }
         note
     }
-    fn options(&mut self, ui: &mut Ui) {
-        let w = ui.available_width();
-        let combo = |ui: &mut Ui, label: String, key: &str, l: &[(&str, String)]| { ui.label(small(label)); pick(ui, key, key, l[0].0, l, w - 8.0); };
-        combo(ui, t!("Kiểu xuất", "Output"), "fmt", &[("prores", t!("MOV trong suốt ProRes 4444, cho DaVinci", "Transparent MOV ProRes 4444, for DaVinci")), ("ffv1", t!("MOV trong suốt FFV1, file nhẹ hơn", "Transparent MOV FFV1, smaller file")), ("mov", t!("MOV trong suốt Animation, cho Premiere", "Transparent MOV Animation, for Premiere")),
-            ("webm", t!("WebM trong suốt VP9, cho OBS", "Transparent WebM VP9, for OBS")), ("green", t!("MP4 phông xanh", "Green-screen MP4")), ("burn", t!("Ghép thẳng vào video gốc", "Burn into the source video"))]);
-        combo(ui, t!("Giao diện chat", "Chat style"), "style", &[("text", t!("Chỉ chữ, viền đen", "Text only, black outline")), ("bubble", t!("Bong bóng mờ từng tin", "Translucent bubbles")), ("box", t!("Khung nền mờ kiểu YouTube", "YouTube-style panel"))]);
-        combo(ui, t!("Vị trí", "Position"), "position", &[("bottom-left", t!("Dưới, trái", "Bottom left")), ("bottom-right", t!("Dưới, phải", "Bottom right")), ("left", t!("Giữa, trái", "Middle left")), ("right", t!("Giữa, phải", "Middle right")), ("top-left", t!("Trên, trái", "Top left")), ("top-right", t!("Trên, phải", "Top right"))]);
-        if matches!(st::text("fmt", "").as_str(), "green" | "burn") {
-            combo(ui, t!("Bộ mã hoá", "Encoder"), "encoder", &[("auto", t!("Tự động (ưu tiên GPU)", "Auto (prefer GPU)")), ("av1_nvenc", "NVIDIA AV1 (RTX 40/50)".into()), ("hevc_nvenc", "NVIDIA HEVC".into()), ("av1_qsv", "Intel AV1".into()), ("hevc_qsv", "Intel HEVC".into()), ("hevc_amf", "AMD HEVC".into()), ("hevc_videotoolbox", "Mac HEVC".into()), ("libx264", t!("CPU H.264 (chậm)", "CPU H.264 (slow)")), ("libsvtav1", t!("CPU AV1 (rất chậm)", "CPU AV1 (very slow)"))]);
-        }
-        ui.add_space(2.0);
-        for k in ["max_messages", "font_size", "box_width", "start", "end"] { self.number(ui, k, w); }
-        let c = |ui: &mut Ui, k: &str, s: String| { let mut v = st::flag(k, true); if ui.checkbox(&mut v, s).changed() { st::set(k, json!(v)); } };
-        c(ui, "avatars", t!("Hiện avatar", "Show avatars"));
-        egui::CollapsingHeader::new(t!("Tuỳ chỉnh thêm", "More options")).show_unindented(ui, |ui| {
-            for k in ["box_height", "min_gap", "anim", "max_lines", "hide_after", "frame_size", "fps", "offset"] { self.number(ui, k, w); }
-            c(ui, "box_only", t!("Chỉ xuất vùng khung chat (nhẹ, nhanh)", "Export only the chat box area (fast)"));
-            c(ui, "share_frames", t!("Dùng chung khung trùng (tắt nếu phần mềm dựng đọc lỗi)", "Share identical frames (untick if your editor fails)"));
+    /// Đọc nhịp chat ở luồng phụ mỗi khi đổi file.
+    fn listen(&mut self, ctx: &egui::Context) {
+        let k = self.pair();
+        if k == self.beat_for { return; }
+        self.beat_for = k.clone();
+        let (chat, video, slot, c) = (expand(&self.chat), expand(&self.video), self.beat.clone(), ctx.clone());
+        let (hc, hv) = (is_file(&self.chat), is_file(&self.video));
+        *slot.lock().unwrap() = Beat { key: k.clone(), ..Default::default() };
+        if !hc { return; }
+        std::thread::spawn(move || {
+            let times = crate::chat::beat(&chat);
+            let v = if hv { crate::ffmpeg::probe(&video).map(|p| p.3).unwrap_or(0.0) } else { 0.0 };
+            let dur = if v > 0.0 { v } else { times.last().map(|t| *t as f64 + 1.0).unwrap_or(0.0) };
+            let mut b = slot.lock().unwrap();
+            if b.key == k { *b = Beat { times, dur, key: k, fresh: true, ..Default::default() }; }
+            c.request_repaint();
         });
     }
-    fn right(&mut self, ui: &mut Ui, ctx: &egui::Context) -> Option<(String, u8)> {
-        let mut note = None;
+    /// Khung hình xem thử, có sáu chấm để đặt khung chat ngay trên hình.
+    fn stage(&mut self, ui: &mut Ui, h: f32) -> Option<(String, u8)> {
+        let t = th();
+        let (r, all) = ui.allocate_exact_size(Vec2::new(ui.available_width(), h), egui::Sense::hover());
+        let p = ui.painter_at(r);
+        p.rect_filled(r, 5, Color32::from_rgb(12, 13, 15));
+        let a = self.tex.as_ref().map(|t| t.size_vec2()).unwrap_or(Vec2::new(16.0, 9.0));
+        let k = (r.width() / a.x).min(r.height() / a.y);
+        let pic = egui::Rect::from_center_size(r.center(), a * k);
+        match &self.tex {
+            Some(x) => egui::Image::new((x.id(), pic.size())).corner_radius(5).paint_at(ui, pic),
+            None => {
+                p.rect_filled(pic, 5, Color32::from_rgb(36, 39, 44));
+                let s = if self.shooting.is_some() { t!("Đang vẽ hình xem thử…", "Drawing the preview…") } else if is_file(&self.chat) { t!("Chưa vẽ được hình xem thử từ file này", "No preview from this file yet") } else { t!("Chọn file chat hoặc dán link YouTube, hình xem thử hiện ở đây", "Pick a chat file or paste a YouTube link, the preview shows here") };
+                p.text(pic.center(), egui::Align2::CENTER_CENTER, s, egui::FontId::proportional(14.0), Color32::from_rgb(168, 175, 186));
+            }
+        }
+        let (cur, near) = (st::text("position", "bottom-left"), all.contains_pointer() || st::flag("pos_tip", true));
+        for (k, x, y) in SPOTS {
+            let c = pic.min + Vec2::new(pic.width() * x, pic.height() * y);
+            let q = mark(&format!("pos-{k}"), ui.interact(egui::Rect::from_center_size(c, Vec2::splat(30.0)), ui.id().with(("pos", k)), egui::Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t!("Đặt khung chat: {}", "Place the chat: {}"; spot_name(k)));
+            q.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, k == cur, spot_name(k)));
+            if k == cur { p.circle_filled(c, 11.0, t.acc); p.circle_filled(c, 5.5, Color32::WHITE); }
+            else { let k = if near { 1.0 } else { 0.6 }; p.circle(c, if q.hovered() || q.has_focus() { 9.5 } else { 7.0 }, Color32::from_black_alpha(130).gamma_multiply(k), egui::Stroke::new(2.0_f32, Color32::WHITE.gamma_multiply(k))); }
+            if q.clicked() { st::set("position", json!(k)); st::set("pos_tip", json!(false)); }
+        }
+        let pill = |s: &str, at: egui::Pos2, al: egui::Align2| { let g = p.layout_no_wrap(s.into(), egui::FontId::proportional(12.5), Color32::WHITE); let q = al.anchor_size(at, g.size() + Vec2::new(18.0, 9.0)); p.rect_filled(q, 4, Color32::from_black_alpha(185)); p.galley(q.min + Vec2::new(9.0, 4.5), g, Color32::WHITE); };
+        if all.contains_pointer() || st::flag("pos_tip", true) && self.tex.is_some() { pill(&t!("Bấm một chấm để dời khung chat", "Press a dot to move the chat"), pic.center_bottom() - Vec2::new(0.0, 12.0), egui::Align2::CENTER_BOTTOM); }
+        if self.shooting.is_some() && self.tex.is_some() { pill(&t!("Đang vẽ lại…", "Updating…"), pic.center_top() + Vec2::new(0.0, 12.0), egui::Align2::CENTER_TOP); }
+        None
+    }
+    /// Trục thời gian: cột là nhịp chat, hai thanh là đoạn xuất, kim đỏ là chỗ đang xem.
+    fn timeline(&mut self, ui: &mut Ui, ctx: &egui::Context) -> Option<(String, u8)> {
+        let (t, mut note) = (th(), None);
         let ready = is_file(&self.chat);
-        ui.horizontal(|ui| {
-            ui.label(t!("Xem thử tại", "Preview at"));
-            ui.add(egui::TextEdit::singleline(&mut self.at).desired_width(64.0).margin(Margin::symmetric(8, 6)));
-            if ui.add_enabled(ready && self.shooting.is_none(), egui::Button::new(t!("Xem thử", "Preview"))).clicked() { note = self.start(ctx, true); }
-            if self.shooting.is_some() { ui.spinner(); }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if self.run.is_none() && crate::app::mark("export", ui.add_enabled(ready, primary(t!("Xuất video", "Export video")))).clicked() { note = self.start(ctx, false); }
-                if let Some(r) = &self.run { if ui.button(t!("Huỷ", "Cancel")).clicked() { r.0.ctl.set(2); } }
-            });
-        });
-        if let Some(r) = &self.run {
-            let (s, p) = r.0.now.lock().unwrap().clone();
-            ui.label(RichText::new(if p < 0.0 { t!("Đang chuẩn bị…", "Preparing…") } else { format!("{s} {:.0}%", p * 100.0) }).size(12.5).color(th().acc2));
-            bar(ui, p);
-        } else if let Some(p) = self.out.clone() {
+        egui::Frame::new().fill(t.card).stroke(egui::Stroke::new(1.0_f32, t.line)).corner_radius(5).inner_margin(Margin { left: 13, right: 13, top: 7, bottom: 5 }).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 4.0;
+            ui.spacing_mut().interact_size.y = 28.0;
+            let sm = |s: String| egui::Button::new(RichText::new(s).size(13.0)).min_size(Vec2::new(0.0, 28.0));
+            let time = |ui: &mut Ui, s: &mut String, h: &str| ui.add(egui::TextEdit::singleline(s).hint_text(hint(h)).desired_width(54.0).margin(Margin::symmetric(8, 4)));
             ui.horizontal(|ui| {
+                ui.label(small(t!("Xem thử tại", "Preview at")));
+                mark("at", time(ui, &mut self.at, ""));
+                if mark("shoot", ui.add_enabled(ready && self.shooting.is_none(), sm(t!("Xem thử", "Preview")))).clicked() { note = self.start(ctx, true); }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button(t!("Mở thư mục", "Open folder")).clicked() { if let Some(d) = p.parent() { open_path(&d.to_string_lossy()); } }
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(p.file_name().unwrap_or_default().to_string_lossy()).color(th().good)).truncate()));
+                    if ui.add_enabled(self.pic.is_some(), sm(t!("Mở ảnh đúng cỡ", "Open full size"))).clicked() {
+                        if let (Some(i), Ok(o), Some(at)) = (self.pic.clone(), self.collect(), export::parse_time(&self.at)) {
+                            let p = export::preview_path(&o, at);
+                            match export::save_png(&i, &p) { Ok(()) => { open_path(&p.to_string_lossy()); note = Some((t!("Đã lưu ảnh xem thử: {}", "Preview saved: {}"; p.display()), 1)); } Err(e) => note = Some((e, 2)) }
+                        }
+                    }
                 });
             });
-        }
-        match &self.tex {
-            Some(t) => {
-                let w = ui.available_width();
-                let s = t.size_vec2();
-                ui.add(egui::Image::new((t.id(), Vec2::new(w, w * s.y / s.x))).corner_radius(5));
-                if ui.button(t!("Mở ảnh đúng cỡ", "Open full size")).clicked() {
-                    if let (Some(i), Ok(o), Some(at)) = (self.pic.clone(), self.collect(), export::parse_time(&self.at)) {
-                        let p = export::preview_path(&o, at);
-                        match export::save_png(&i, &p) { Ok(()) => { open_path(&p.to_string_lossy()); note = Some((t!("Đã lưu ảnh xem thử: {}", "Preview saved: {}"; p.display()), 1)); } Err(e) => note = Some((e, 2)) }
+            let (r, q) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 46.0), egui::Sense::click_and_drag());
+            let q = mark("track", q);
+            let p = ui.painter_at(r.expand2(Vec2::new(8.0, 0.0)));
+            let slot = self.beat.clone();
+            let mut bt = slot.lock().unwrap();
+            let dur = bt.dur;
+            // video ngắn hơn chỗ đang xem: dời kim về giữa để hình có nội dung
+            if std::mem::take(&mut bt.fresh) && dur > 0.0 && export::parse_time(&self.at).is_none_or(|a| a > dur) { self.at = clock(dur / 2.0); }
+            let n = (r.width() / 6.0) as usize;
+            if dur <= 0.0 || n == 0 {
+                for i in 0..n { p.rect_filled(egui::Rect::from_min_size(egui::pos2(r.left() + i as f32 * 6.0, r.bottom() - 6.0), Vec2::new(4.4, 3.0)), 1, t.barx); }
+                self.grab = Grab::None;
+            } else {
+                let off = export::parse_time(self.nums["offset"].trim()).or_else(|| self.nums["offset"].trim().parse().ok()).unwrap_or(0.0);
+                let of = (n, (off * 10.0) as i64);
+                if bt.of != of || bt.bins.is_empty() {
+                    let mut b = vec![0u32; n];
+                    for x in &bt.times { let i = (*x as f64 + off) / dur * n as f64; if i >= 0.0 && (i as usize) < n { b[i as usize] += 1; } }
+                    (bt.bins, bt.of) = (b, of);
+                }
+                let end = Some(self.nums["end"].trim()).filter(|s| !s.is_empty()).and_then(export::parse_time).unwrap_or(dur).clamp(0.0, dur);
+                let start = export::parse_time(self.nums["start"].trim()).unwrap_or(0.0).clamp(0.0, end);
+                let at = export::parse_time(&self.at).unwrap_or(0.0).clamp(0.0, dur);
+                let x = |v: f64| r.left() + (v / dur) as f32 * r.width();
+                let (xs, xe, xa) = (x(start), x(end), x(at));
+                // kéo: gần thanh nào thì cầm thanh đó, còn lại là dời kim
+                if let Some(m) = q.interact_pointer_pos() {
+                    if q.drag_started() || q.clicked() || self.grab == Grab::None {
+                        let o = ctx.input(|i| i.pointer.press_origin()).unwrap_or(m).x;
+                        let (ds, de) = ((o - xs).abs(), (o - xe).abs());
+                        self.grab = if ds.min(de) > 8.0 { Grab::At } else if ds < de || (ds == de && o > xs) { Grab::Start } else { Grab::End };
+                    }
+                    let v = (((m.x - r.left()) / r.width()).clamp(0.0, 1.0) as f64) * dur;
+                    match self.grab {
+                        Grab::Start => { let v = v.min(end - 1.0).max(0.0); self.nums.insert("start", if v < 0.5 { "0".into() } else { clock(v) }); }
+                        Grab::End => { let v = v.max(start + 1.0).min(dur); self.nums.insert("end", if v > dur - 0.5 { String::new() } else { clock(v) }); }
+                        _ => self.at = clock(v),
                     }
                 }
+                if !q.is_pointer_button_down_on() && !q.dragged() { self.grab = Grab::None; }
+                if let Some(m) = q.hover_pos() { let near = (m.x - xs).abs().min((m.x - xe).abs()) <= 8.0; ctx.set_cursor_icon(if near || matches!(self.grab, Grab::Start | Grab::End) { egui::CursorIcon::ResizeHorizontal } else { egui::CursorIcon::PointingHand }); }
+                let max = bt.bins.iter().copied().max().unwrap_or(1).max(1) as f32;
+                let w = r.width() / n as f32;
+                for (i, v) in bt.bins.iter().enumerate() {
+                    let l = r.left() + i as f32 * w;
+                    let h = (*v as f32 / max * 38.0).max(2.0);
+                    p.rect_filled(egui::Rect::from_min_max(egui::pos2(l, r.bottom() - 3.0 - h), egui::pos2(l + w - 1.6, r.bottom() - 3.0)), 1, if l + w * 0.5 >= xs && l + w * 0.5 <= xe { t.on } else { t.barx });
+                }
+                for c in [xs, xe] { p.rect_filled(egui::Rect::from_center_size(egui::pos2(c, r.center().y), Vec2::new(5.0, r.height())), 2, t.ink); }
+                p.rect_filled(egui::Rect::from_min_max(egui::pos2(xa - 1.0, r.top()), egui::pos2(xa + 1.0, r.bottom())), 0, t.acc);
+                p.add(egui::Shape::convex_polygon(vec![egui::pos2(xa - 6.0, r.top()), egui::pos2(xa + 6.0, r.top()), egui::pos2(xa, r.top() + 7.0)], t.acc, egui::Stroke::NONE));
+                #[cfg(debug_assertions)]
+                { mark("hs", q.clone().with_new_rect(egui::Rect::from_center_size(egui::pos2(xs, r.center().y), Vec2::splat(4.0)))); mark("he", q.clone().with_new_rect(egui::Rect::from_center_size(egui::pos2(xe, r.center().y), Vec2::splat(4.0)))); }
             }
-            None => { let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ui.available_width() * 9.0 / 16.0), egui::Sense::hover());
-                ui.painter().rect_filled(r, 5, th().bg);
-                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, if ready { t!("Bấm Xem thử để thấy khung chat trên video", "Press Preview to see the chat on the video") } else { t!("Chọn file chat hoặc dán link YouTube để bắt đầu", "Pick a chat file or paste a YouTube link to start") }, egui::FontId::proportional(13.0), th().off); }
-        }
-        // đã xem thử một lần thì đổi cài đặt là ảnh tự vẽ lại, sau khi ngừng chỉnh nửa giây
-        if self.tex.is_some() && ready && self.ask.is_none() {
-            let k = self.key();
-            if k != self.seen.0 { self.seen = (k, Some(Instant::now())); }
-            else if !k.is_empty() && k != self.shown && self.shooting.is_none() && self.seen.1.is_some_and(|t| t.elapsed() > Duration::from_millis(450)) { note = self.start(ctx, true).or(note); }
-            if self.seen.0 != self.shown { ctx.request_repaint_after(Duration::from_millis(120)); }
-        }
+            let some = !bt.times.is_empty();
+            let total = bt.times.len();
+            drop(bt);
+            ui.horizontal(|ui| {
+                ui.label(small(t!("Bắt đầu", "Start")));
+                time(ui, self.nums.get_mut("start").unwrap(), "0");
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    time(ui, self.nums.get_mut("end").unwrap(), &if dur > 0.0 { clock(dur) } else { t!("hết", "end") });
+                    ui.label(small(t!("Kết thúc", "End")));
+                    if some && ui.available_width() > 180.0 { ui.with_layout(Layout::centered_and_justified(egui::Direction::LeftToRight), |ui| ui.add(egui::Label::new(small(t!("{total} tin nhắn, cột cao là lúc chat đông", "{total} messages, tall bars are busy moments"))).truncate())); }
+                });
+            });
+        });
+        note
+    }
+    /// Cột cài đặt bên phải. Nút xuất nằm ngoài phần cuộn nên lúc nào cũng thấy.
+    fn inspector(&mut self, ui: &mut Ui, ctx: &egui::Context, h: f32, bus: &Bus) -> Option<(String, u8)> {
+        let mut note = None;
+        let ready = is_file(&self.chat);
+        egui::Frame::new().fill(th().card).stroke(egui::Stroke::new(1.0_f32, th().line)).corner_radius(5).inner_margin(Margin { left: 15, right: 5, top: 12, bottom: 14 }).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.set_height(h - 28.0);
+            ui.spacing_mut().item_spacing.y = 7.0;
+            let foot = 42.0 + if self.run.is_some() || self.out.is_some() { 38.0 } else { 0.0 };
+            let sh = h - 28.0 - foot - 12.0;
+            egui::ScrollArea::vertical().id_salt("cai-dat").max_height(sh).min_scrolled_height(sh).auto_shrink([false, false]).show(ui, |ui| {
+                ui.set_max_width(ui.available_width() - 10.0);
+                let w = ui.available_width();
+                let combo = |ui: &mut Ui, label: String, key: &str, l: &[(&str, String)]| { ui.label(small(label)); pick(ui, key, key, l[0].0, l, w); };
+                ui.label(small(t!("Giao diện chat", "Chat style")));
+                segment(ui, "style", "text", &[("text", t!("Chỉ chữ", "Text"), t!("Chỉ chữ, viền đen", "Text only, black outline")), ("bubble", t!("Bong bóng", "Bubbles"), t!("Bong bóng mờ từng tin", "Translucent bubbles")), ("box", t!("Khung nền", "Panel"), t!("Khung nền mờ kiểu YouTube", "YouTube-style panel"))]);
+                for k in ["font_size", "box_width", "max_messages"] { self.number(ui, k); }
+                let tog = |ui: &mut Ui, k: &str, s: String, tip: String| { let mut v = st::flag(k, true); line(ui, s, |ui| if mark(k, toggle(ui, &mut v).on_hover_text(tip)).changed() { st::set(k, json!(v)); }); };
+                tog(ui, "avatars", t!("Hiện avatar", "Show avatars"), t!("Ảnh đại diện cạnh tên người chat", "The picture next to each name"));
+                let more = st::flag("more_open", false);
+                let q = line_button(ui, t!("Tuỳ chỉnh thêm", "More options"), more);
+                if mark("more", q).clicked() { st::set("more_open", json!(!more)); }
+                if more {
+                    let l: Vec<(&str, String)> = ["bottom-left", "bottom-right", "left", "right", "top-left", "top-right"].iter().map(|k| (*k, spot_name(k))).collect();
+                    combo(ui, t!("Vị trí", "Position"), "position", &l);
+                    for k in ["box_height", "min_gap", "anim", "max_lines", "hide_after", "frame_size", "fps", "offset"] { self.number(ui, k); }
+                    tog(ui, "box_only", t!("Chỉ xuất vùng chat", "Chat area only"), t!("Chỉ xuất vùng khung chat: file nhẹ, xuất nhanh", "Export only the chat box area: smaller and faster"));
+                    tog(ui, "share_frames", t!("Dùng chung khung trùng", "Share identical frames"), t!("Xuất nhanh và nhẹ hơn. Tắt nếu phần mềm dựng đọc lỗi.", "Faster and smaller. Turn it off if your editor fails to read the file."));
+                }
+                let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 5.0), egui::Sense::hover());
+                ui.painter().hline(r.x_range(), r.center().y, egui::Stroke::new(1.0_f32, th().line));
+                combo(ui, t!("Kiểu xuất", "Output"), "fmt", &[("prores", t!("MOV trong suốt ProRes 4444, cho DaVinci", "Transparent MOV ProRes 4444, for DaVinci")), ("ffv1", t!("MOV trong suốt FFV1, file nhẹ hơn", "Transparent MOV FFV1, smaller file")), ("mov", t!("MOV trong suốt Animation, cho Premiere", "Transparent MOV Animation, for Premiere")),
+                    ("webm", t!("WebM trong suốt VP9, cho OBS", "Transparent WebM VP9, for OBS")), ("green", t!("MP4 phông xanh", "Green-screen MP4")), ("burn", t!("Ghép thẳng vào video gốc", "Burn into the source video"))]);
+                if matches!(st::text("fmt", "").as_str(), "green" | "burn") {
+                    combo(ui, t!("Bộ mã hoá", "Encoder"), "encoder", &[("auto", t!("Tự động (ưu tiên GPU)", "Auto (prefer GPU)")), ("av1_nvenc", "NVIDIA AV1 (RTX 40/50)".into()), ("hevc_nvenc", "NVIDIA HEVC".into()), ("av1_qsv", "Intel AV1".into()), ("hevc_qsv", "Intel HEVC".into()), ("hevc_amf", "AMD HEVC".into()), ("hevc_videotoolbox", "Mac HEVC".into()), ("libx264", t!("CPU H.264 (chậm)", "CPU H.264 (slow)")), ("libsvtav1", t!("CPU AV1 (rất chậm)", "CPU AV1 (very slow)"))]);
+                }
+                ui.label(small(t!("Lưu thành", "Save as")));
+                ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button(t!("Chọn", "Browse")).clicked() { self.browse(2, bus); }
+                    field(ui, &mut self.output, hint(t!("tự đặt tên cạnh file chat", "named next to the chat file")));
+                }));
+            });
+            ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+                ui.set_max_width(ui.available_width() - 10.0);
+                match &self.run {
+                    None => { if mark("export", full(ui, ready, 42.0, big(t!("Xuất video", "Export video"), 0.0))).clicked() { note = self.start(ctx, false); } }
+                    Some(r) => { if mark("export", full(ui, true, 42.0, egui::Button::new(t!("Huỷ xuất video", "Cancel the export")))).clicked() { r.0.ctl.set(2); } }
+                }
+                if let Some(r) = &self.run {
+                    let (s, p) = r.0.now.lock().unwrap().clone();
+                    bar(ui, p);
+                    ui.label(RichText::new(if p < 0.0 { t!("Đang chuẩn bị…", "Preparing…") } else { format!("{s} {:.0}%", p * 100.0) }).size(13.0));
+                } else if let Some(p) = self.out.clone() {
+                    ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.button(t!("Mở thư mục", "Open folder")).clicked() { if let Some(d) = p.parent() { open_path(&d.to_string_lossy()); } }
+                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(p.file_name().unwrap_or_default().to_string_lossy()).size(13.0).color(th().good)).truncate()).on_hover_text(p.display().to_string()));
+                    }));
+                }
+            });
+        });
         note
     }
 }
+/// chiều cao của khối trục thời gian
+const TL: f32 = 132.0;
+fn line_button(ui: &mut Ui, s: String, open: bool) -> egui::Response {
+    let (r, q) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 28.0), egui::Sense::click());
+    let c = if q.hovered() || q.has_focus() { th().ink } else { th().dim };
+    ui.painter().text(r.left_center(), egui::Align2::LEFT_CENTER, s, egui::FontId::proportional(14.0), c);
+    let (m, d) = (r.right_center() - Vec2::new(8.0, 0.0), if open { -2.0 } else { 2.0 });
+    ui.painter().line(vec![m + Vec2::new(-4.0, -d), m + Vec2::new(0.0, d), m + Vec2::new(4.0, -d)], egui::Stroke::new(1.6_f32, c));
+    q.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
 pub fn bar(ui: &mut Ui, p: f64) {
     let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 5.0), egui::Sense::hover());
-    ui.painter().rect_filled(r, 3, th().btn);
+    ui.painter().rect_filled(r, 3, th().line);
     let mut f = r;
     if p >= 0.0 { f.set_width(r.width() * p as f32); } else { let x = (ui.input(|i| i.time) * 0.5).fract() as f32; f.set_width(r.width() * 0.25); f = f.translate(Vec2::new(r.width() * 0.75 * x, 0.0)); }
-    ui.painter().rect_filled(f, 3, th().acc);
+    ui.painter().rect_filled(f, 3, th().on);
 }
 /// nhãn bên trái rộng cố định, phần còn lại xếp từ phải sang
 pub fn row(ui: &mut Ui, label: String, f: impl FnOnce(&mut Ui)) {
