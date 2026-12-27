@@ -251,13 +251,25 @@ impl App {
         ui.label(small(t!("Mỗi ngày app tự xem có bản mới một lần, và chỉ cập nhật khi bạn bấm.", "The app looks for a new version once a day and only updates when you press the button.")));
     }
 }
-/// Hàng đợi, dùng chung cho các tab. here: nằm trong tab Khung chat, chỉ hiện khi có việc và xếp chat lên trước.
+/// Bản thử ghi lại chỗ của từng nút, để bộ thử bấm đúng dù giao diện đổi. Bản phát hành không làm gì.
+pub fn mark(k: &str, r: egui::Response) -> egui::Response {
+    #[cfg(debug_assertions)]
+    if let Some(f) = std::env::var_os("CHAT_OVERLAY_TEST_POS") {
+        static M: Mutex<std::collections::BTreeMap<String, [i32; 2]>> = Mutex::new(std::collections::BTreeMap::new());
+        let (mut m, c) = (M.lock().unwrap(), r.rect.center());
+        let v = [c.x as i32, c.y as i32];
+        if m.insert(k.into(), v) != Some(v) { let _ = std::fs::write(f, json!(&*m).to_string()); }
+    }
+    let _ = k;
+    r
+}
+/// Hàng đợi, dùng chung cho các tab, luôn ở dưới cùng. here: tab Khung chat, chỉ cao vài dòng để không che cài đặt, xếp chat lên trước.
 pub fn queue(ui: &mut Ui, here: bool) -> Option<(String, u8)> {
     let mut note = None;
     let mut l = jobs::list();
-    if here { l.retain(|j| j.kind == "chat" || j.state != State::Done); l.sort_by_key(|j| j.kind != "chat"); }
+    if here { l.retain(|j| j.kind == "chat" || j.state != State::Done); l.sort_by_key(|j| (j.state == State::Done, j.kind != "chat")); }
     let (undo, (nb, back)) = (jobs::last_order(), jobs::dropped());
-    if here && l.is_empty() && undo.is_none() && nb == 0 { return None; }
+    let open = !here || st::flag("queue_open", true);
     let c = |s: State| l.iter().filter(|j| j.state == s).count();
     let (run, wait, bad, done, held) = (c(State::Run), c(State::Wait), c(State::Failed), c(State::Done), jobs::hold());
     ui.horizontal(|ui| {
@@ -269,13 +281,15 @@ pub fn queue(ui: &mut Ui, here: bool) -> Option<(String, u8)> {
         if bad > 0 { s.push(t!("{bad} lỗi", "{bad} failed")); }
         let v: f64 = l.iter().map(|j| j.speed).sum();
         if v > 0.0 { s.push(speed(v)); }
+        if here && l.is_empty() { s.push(t!("đang trống", "empty")); }
         ui.label(small(s.join(" · ")));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if here && !l.is_empty() && mark("fold", ui.button(if open { t!("Thu gọn", "Collapse") } else { t!("Mở ra", "Expand") })).clicked() { st::set("queue_open", json!(!open)); }
             let mut n = jobs::limit();
             egui::ComboBox::from_id_salt("n").selected_text(n.to_string()).width(48.0).show_ui(ui, |ui| for k in 1..=6 { if ui.selectable_value(&mut n, k, k.to_string()).clicked() { st::set("jobs_max", json!(k)); } });
             ui.label(small(t!("Chạy cùng lúc", "At the same time")));
-            if held && wait > 0 { if ui.add(primary(t!("Chạy tiếp", "Continue"))).clicked() { jobs::set_hold(false); } }
-            else if run + wait > 0 && ui.button(t!("Tạm dừng tất cả", "Pause all")).clicked() { jobs::set_hold(true); }
+            if held && wait > 0 { if mark("all", ui.add(primary(t!("Chạy tiếp", "Continue")))).clicked() { jobs::set_hold(false); } }
+            else if run + wait > 0 && mark("all", ui.button(t!("Tạm dừng tất cả", "Pause all"))).clicked() { jobs::set_hold(true); }
         });
     });
     if undo.is_some() || nb > 0 || bad > 0 || done > 0 {
@@ -283,20 +297,21 @@ pub fn queue(ui: &mut Ui, here: bool) -> Option<(String, u8)> {
         ui.horizontal_wrapped(|ui| {
             if let Some((n, name)) = undo {
                 let s = if n == 1 { t!("Hoàn tác: thêm {}", "Undo: added {}"; cut(&name)) } else { t!("Hoàn tác: thêm {n} video", "Undo: added {n} videos") };
-                if ui.button(s).on_hover_text(t!("Bỏ những gì bạn vừa thêm và xoá phần tải dở. File đã tải xong thì app hỏi trước.", "Removes what you just added and its partial downloads. Finished files are never deleted without asking.")).clicked() { jobs::undo(); note = Some((t!("Đã hoàn tác.", "Undone."), 1)); }
+                if mark("undo", ui.button(s).on_hover_text(t!("Bỏ những gì bạn vừa thêm và xoá phần tải dở. File đã tải xong thì app hỏi trước.", "Removes what you just added and its partial downloads. Finished files are never deleted without asking."))).clicked() { jobs::undo(); note = Some((t!("Đã hoàn tác.", "Undone."), 1)); }
             }
             if nb > 0 {
                 let s = if nb == 1 { t!("Lấy lại: {}", "Bring back: {}"; cut(&back)) } else { t!("Lấy lại {nb} việc vừa bỏ", "Bring back {nb} removed items") };
-                if ui.button(s).clicked() { jobs::restore(); note = Some((t!("Đã lấy lại, việc được làm lại từ đầu nếu chưa xong.", "Brought back; unfinished items start over."), 1)); }
+                if mark("back", ui.button(s)).clicked() { jobs::restore(); note = Some((t!("Đã lấy lại, việc được làm lại từ đầu nếu chưa xong.", "Brought back; unfinished items start over."), 1)); }
             }
             if bad > 0 && ui.button(t!("Thử lại các mục lỗi", "Retry failed")).clicked() { jobs::retry_failed(); }
             if done > 0 && ui.button(t!("Dọn mục đã xong", "Clear done")).clicked() { jobs::clear_done(); }
         });
     }
     if held && wait > 0 { ui.label(RichText::new(t!("Hàng đợi đang dừng. Bấm Chạy tiếp để làm {wait} việc đang chờ.", "The queue is on hold. Press Continue to run the {wait} waiting items.")).color(th().warn)); }
-    if l.is_empty() { if !here { ui.add_space(24.0); ui.vertical_centered(|ui| ui.label(small(t!("Chưa có gì trong hàng đợi. Dán link ở trên để bắt đầu.", "The queue is empty. Paste links above to start.")))); } return note; }
+    if l.is_empty() || !open { if !here { ui.add_space(24.0); ui.vertical_centered(|ui| ui.label(small(t!("Chưa có gì trong hàng đợi. Dán link ở trên để bắt đầu.", "The queue is empty. Paste links above to start.")))); } return note; }
     let a = egui::ScrollArea::vertical().id_salt("hang-doi").auto_shrink([false, here]);
-    (if here { a.max_height(236.0) } else { a }).show(ui, |ui| for j in &l { item(ui, j, here); });
+    let h = (ui.ctx().screen_rect().height() * 0.26).clamp(66.0, 260.0);
+    (if here { a.max_height(h).min_scrolled_height(h) } else { a }).show(ui, |ui| for j in &l { item(ui, j, here); });
     note
 }
 fn item(ui: &mut Ui, j: &Job, here: bool) {
@@ -314,10 +329,10 @@ fn item(ui: &mut Ui, j: &Job, here: bool) {
     card(ui, |ui| {
         ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if j.state == State::Done { if ui.button("×").on_hover_text(t!("Bỏ khỏi danh sách (giữ tệp)", "Remove from the list (files stay)")).clicked() { jobs::remove(j.id); } }
-            else if ui.button(t!("Huỷ", "Cancel")).on_hover_text(t!("Bỏ việc này và xoá phần tải dở. Bấm Lấy lại nếu nhầm.", "Removes this item and its partial download. Press Bring back if it was a mistake.")).clicked() { jobs::remove(j.id); }
+            else if mark(&format!("x-{}", j.vid), ui.button(t!("Huỷ", "Cancel")).on_hover_text(t!("Bỏ việc này và xoá phần tải dở. Bấm Lấy lại nếu nhầm.", "Removes this item and its partial download. Press Bring back if it was a mistake."))).clicked() { jobs::remove(j.id); }
             match j.state {
-                State::Run | State::Wait => if ui.button(t!("Tạm dừng", "Pause")).clicked() { jobs::pause(j.id); },
-                State::Paused => if ui.button(t!("Tiếp tục", "Resume")).clicked() { jobs::resume(j.id); },
+                State::Run | State::Wait => if mark(&format!("p-{}", j.vid), ui.button(t!("Tạm dừng", "Pause"))).clicked() { jobs::pause(j.id); },
+                State::Paused => if mark(&format!("p-{}", j.vid), ui.button(t!("Tiếp tục", "Resume"))).clicked() { jobs::resume(j.id); },
                 State::Failed => if ui.button(t!("Thử lại", "Retry")).clicked() { jobs::resume(j.id); },
                 State::Done => if let Some(f) = j.files.first() {
                     if ui.button(t!("Mở thư mục", "Open folder")).clicked() { if let Some(d) = std::path::Path::new(f).parent() { open_path(&d.to_string_lossy()); } }
@@ -386,8 +401,8 @@ impl eframe::App for App {
                 for f in left.iter().take(8) { ui.add(egui::Label::new(small(std::path::Path::new(f).file_name().unwrap_or_default().to_string_lossy())).truncate()).on_hover_text(f); }
                 if left.len() > 8 { ui.label(small(t!("và {} file nữa", "and {} more"; left.len() - 8))); }
                 ui.horizontal(|ui| {
-                    if ui.add(primary(t!("Giữ file", "Keep the files"))).clicked() { jobs::settle(false); }
-                    if ui.button(t!("Chuyển vào Thùng rác", "Move to the Recycle Bin")).clicked() { let n = jobs::settle(true).len(); self.chat.forget(&left); if n > 0 { self.say(t!("{n} file không chuyển được vào Thùng rác, xem Nhật ký.", "{n} files could not be moved, see the Log."), 2); } else { self.say(t!("Đã chuyển vào Thùng rác.", "Moved to the Recycle Bin."), 1); } }
+                    if mark("keep", ui.add(primary(t!("Giữ file", "Keep the files")))).clicked() { jobs::settle(false); }
+                    if mark("trash", ui.button(t!("Chuyển vào Thùng rác", "Move to the Recycle Bin"))).clicked() { let n = jobs::settle(true).len(); self.chat.forget(&left); if n > 0 { self.say(t!("{n} file không chuyển được vào Thùng rác, xem Nhật ký.", "{n} files could not be moved, see the Log."), 2); } else { self.say(t!("Đã chuyển vào Thùng rác.", "Moved to the Recycle Bin."), 1); } }
                 });
             });
         }
@@ -427,6 +442,11 @@ impl eframe::App for App {
                 egui::ScrollArea::vertical().max_height(170.0).stick_to_bottom(true).auto_shrink([false, false]).show(ui, |ui| ui.add(egui::Label::new(RichText::new(l.join("\n")).size(13.0)).selectable(true)));
             }
         });
+        if self.tab == Tab::Chat {
+            // nằm ngoài phần cuộn: hàng đợi dài mấy cũng không đẩy cài đặt và nút Xuất video đi
+            let r = egui::TopBottomPanel::bottom("queue").frame(egui::Frame::new().fill(th().bg).inner_margin(Margin { left: 16, right: 16, top: 8, bottom: 2 })).show(ctx, |ui| queue(ui, true)).inner;
+            if let Some((m, k)) = r { self.say(m, k); }
+        }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(th().bg).inner_margin(Margin::symmetric(16, 6))).show(ctx, |ui| {
             match self.tab {
                 Tab::Chat => { if let Some((m, k)) = self.chat.ui(ui, &self.bus) { self.say(m, k); } return; }

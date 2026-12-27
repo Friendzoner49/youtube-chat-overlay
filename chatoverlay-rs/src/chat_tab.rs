@@ -174,7 +174,7 @@ impl ChatTab {
                     let ids = video_ids(&self.url);
                     let n = ids.len();
                     let mut go = ui.add_enabled(n > 0, egui::Button::new(if n > 1 { t!("Tải {n} chat", "Download {n} chats") } else { t!("Tải chat", "Download chat") })).clicked();
-                    let r = field(ui, &mut self.url, hint(t!("https://www.youtube.com/watch?v=…  dán được nhiều link", "https://www.youtube.com/watch?v=…  several links are fine")));
+                    let r = crate::app::mark("link", field(ui, &mut self.url, hint(t!("https://www.youtube.com/watch?v=…  dán được nhiều link", "https://www.youtube.com/watch?v=…  several links are fine"))));
                     go |= n > 0 && r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if go {
                         let k = jobs::add(ids.iter().map(|v| { let mut j = jobs::Job::new(v, "chat", st::dir("download_dir"), 0, "", false); j.fill = n == 1; j }).collect());
@@ -187,7 +187,6 @@ impl ChatTab {
                 self.file(ui, t!("Lưu thành", "Save as"), 2, bus);
             });
             ui.add_space(4.0);
-            if let Some(n) = crate::app::queue(ui, true) { note = Some(n); }
             let total = ui.available_width();
             let left = (total * 0.44).clamp(330.0, 460.0);
             ui.horizontal_top(|ui| {
@@ -239,7 +238,7 @@ impl ChatTab {
             if ui.add_enabled(ready && self.shooting.is_none(), egui::Button::new(t!("Xem thử", "Preview"))).clicked() { note = self.start(ctx, true); }
             if self.shooting.is_some() { ui.spinner(); }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if self.run.is_none() && ui.add_enabled(ready, primary(t!("Xuất video", "Export video"))).clicked() { note = self.start(ctx, false); }
+                if self.run.is_none() && crate::app::mark("export", ui.add_enabled(ready, primary(t!("Xuất video", "Export video")))).clicked() { note = self.start(ctx, false); }
                 if let Some(r) = &self.run { if ui.button(t!("Huỷ", "Cancel")).clicked() { r.0.ctl.set(2); } }
             });
         });
