@@ -239,10 +239,10 @@ impl App {
         ctx.request_repaint_after(keep - age);
         let t = th();
         let c = match self.note.1 { 1 => t.good, 2 => t.bad, _ => t.ink };
-        // tab Khung chat: nằm gọn trên hình, không che cột cài đặt
+        // tab Khung chat: nằm gọn trên hình, giữa hai hàng chấm, không che cột cài đặt
         let (w, chat) = (ctx.screen_rect().width(), self.tab == Tab::Chat);
         let side = side_width(w - 32.0) + 12.0;
-        let at = if chat { [-side / 2.0, if w > 992.0 { 110.0 } else { 154.0 }] } else { [0.0, -14.0] };
+        let at = if chat { [-side / 2.0, if w > 992.0 { 150.0 } else { 172.0 }] } else { [0.0, -14.0] };
         let room = if chat { (w - 32.0 - side - 56.0).min(640.0) } else { (w * 0.7).min(720.0) };
         let r = egui::Area::new("note".into()).order(egui::Order::Foreground).anchor(if chat { egui::Align2::CENTER_TOP } else { egui::Align2::CENTER_BOTTOM }, at).show(ctx, |ui| {
             egui::Frame::new().fill(t.btn).stroke(Stroke::new(1.0_f32, t.line2)).corner_radius(6).shadow(egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(60) }).inner_margin(Margin::symmetric(14, 9)).show(ui, |ui| {

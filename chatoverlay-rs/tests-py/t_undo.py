@@ -24,7 +24,12 @@ def opn():
     x("windowmove",w,0,0); x("windowfocus",w); time.sleep(.7)
 def cls(): p.terminate(); p.wait(9)
 def click(k):
-    a,b=json.load(open(T+"/pos.json"))[k]; x("mousemove","--window",w,a,b,"click",1); time.sleep(.35)
+    for i in range(20):
+        try: a,b=json.load(open(T+"/pos.json"))[k]; break
+        except (ValueError,KeyError,OSError):
+            if i==19: raise
+            time.sleep(.1)
+    x("mousemove","--window",w,a,b,"click",1); time.sleep(.35)
 def shot(n):
     if SHOT: subprocess.run(["import","-window",w,f"{SHOT}/{n}.png"])
 def jobs(): time.sleep(1.3); return {j["vid"]:j for j in json.load(open(D+"hang-doi.json"))["jobs"]}

@@ -132,7 +132,8 @@ impl ChatTab {
                     self.shown = s.key;
                 }
                 Some(Err(Fail::Pair(w))) => if let Ok(o) = self.collect() { self.ask = Some((w, o, true)); self.shown = s.key; },
-                Some(Err(Fail::Err(e))) => { self.shown = s.key; note = Some((e, 2)); }
+                // không giữ hình của file trước, kẻo tưởng là hình của file này
+                Some(Err(Fail::Err(e))) => { self.shown = s.key; (self.tex, self.pic) = (None, None); note = Some((e, 2)); }
                 _ => {}
             }
         }

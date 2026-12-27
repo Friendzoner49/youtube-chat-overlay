@@ -33,6 +33,7 @@ if check("xuat xong",wait(lambda:mov() and pos("export")==pos("export") and not 
 ex=pos("export")
 click("more"); check("mo tuy chinh khong day nut xuat",pos("export")==ex and "box_only" in json.load(open(T+"/pos.json")),(ex,pos("export"))); click("more")
 add("PUBLICvid01","PRIVATEaaa1","NOCAPTIONS1","UNLISTEDbb1"); check("hang doi khong day nut xuat ra ngoai",pos("export")[1]<pos("undo")[1])
+click("pos-top-right"); check("cau bao khong che cham vi tri",wait(lambda:conf().get("position")=="top-right",3))
 for W,H in ((760,560),(900,640),(1000,600),(1400,960)):
     x("windowsize",g["w"],W,H); time.sleep(.8); q=json.load(open(T+"/pos.json")); shot(f"co-{W}x{H}")
     check(f"{W}x{H}: nut xuat thay duoc",q["export"][0]<W and q["export"][1]+18<q["log"][1] or q["export"][1]+18<q["undo"][1],(q["export"],q["undo"],q["log"]))
