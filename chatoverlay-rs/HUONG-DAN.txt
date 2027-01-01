@@ -1,4 +1,4 @@
-CHATOVERLAY 2.1 (BẢN RUST, THỬ NGHIỆM)
+CHATOVERLAY 2.2 (BẢN RUST, THỬ NGHIỆM)
 
 Bản này chạy song song với ChatOverlay 1.3.x và làm được hết các việc của bản cũ.
 
@@ -7,7 +7,9 @@ CÀI
 2. Chạy ChatOverlay.exe. Lần đầu app tự lấy cài đặt của bản cũ.
 3. Cập nhật tiện ích Chrome: mở chrome://extensions, xoá "ChatOverlay Cookie Export" cũ, bấm "Load unpacked"
    rồi chọn thư mục browser-extension trong thư mục vừa giải nén. Nhiều hồ sơ Chrome thì làm ở từng hồ sơ.
-   Đã cài tiện ích 1.3 (đi kèm bản 2.0.1) thì chỉ cần trỏ lại tới thư mục mới nếu bạn xoá thư mục cũ.
+   Tiện ích phải là bản 1.4 thì mới bắt được link VTVGo. Chrome sẽ hỏi thêm quyền trên vtvgo.vn.
+
+App chỉ mở một cửa sổ: bấm mở lần nữa thì cửa sổ đang chạy được đưa lên trước.
 
 KHUNG CHAT
 1. Ô "Chat": chọn file chat, kéo thả file vào cửa sổ, hoặc dán link YouTube rồi bấm Tải chat. Ô "Video": chọn video gốc nếu có.
@@ -29,8 +31,18 @@ LẤY PHỤ ĐỀ
 TẢI VIDEO
 Dán nhiều link, bấm "Thêm vào hàng đợi". App tự chọn bản nét nhất và tải nhiều video cùng lúc.
 
+TẢI VIDEO VTVGO
+1. Dán link dạng https://vtvgo.vn/watch/… vào cùng ô đó rồi bấm "Thêm vào hàng đợi". App tự lấy luồng index.m3u8.
+2. Muốn tự chọn luồng: để đúng một link, bấm "Chọn luồng VTVGo", chọn dòng cần tải rồi bấm "Tải luồng này".
+3. App báo VTVGo không đưa luồng (ví dụ video cần đăng nhập): bấm "Bắt luồng trong trình duyệt", đăng nhập và phát video
+   vài giây, link sẽ tự hiện trong danh sách. Cần tiện ích Chrome bản 1.4.
+4. Video đang phát trực tiếp hoặc có khoá bản quyền (DRM) thì không tải được.
+Tạm dừng rồi tiếp tục thì app chỉ tải các đoạn còn thiếu. Trong lúc tải cần chỗ trống gấp đôi dung lượng video.
+Bấm Tạm dừng đúng lúc "Đang ghép các đoạn" thì app ghép nốt rồi mới dừng.
+5. Đừng mở bản 2.1 cùng lúc với bản này: hai bản dùng chung hàng đợi, bản cũ sẽ bỏ các việc VTVGo.
+
 NẾU LỖI
 Bấm "Nhật ký" ở hàng đợi hoặc trong Cài đặt, bấm "Chép nhật ký" rồi gửi. Nhật ký không chứa cookie.
 
 RIÊNG TƯ
-Cookie chỉ nằm trên máy này và chỉ gửi tới youtube.com. App chỉ đọc từ YouTube Studio, không sửa gì trên kênh.
+Cookie chỉ nằm trên máy này và chỉ gửi tới youtube.com. Trên vtvgo.vn, tiện ích chỉ ghi lại địa chỉ .m3u8 của video đang phát, xoá khi đóng trình duyệt. App chỉ đọc từ YouTube Studio, không sửa gì trên kênh.

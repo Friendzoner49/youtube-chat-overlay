@@ -4,11 +4,11 @@ use crate::settings as st;
 use crate::theme::{self, th};
 use crate::util::*;
 use crate::chat_tab::{bar, field, hint, row, ChatTab};
-use crate::{cookies, link, taskbar, update, ytdlp};
+use crate::{cookies, link, taskbar, update, vtv, ytdlp};
 use eframe::egui::{self, Align, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Layout, Margin, RichText, Stroke, Ui, Vec2};
 use serde_json::json;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
 use std::sync::{mpsc, Arc, Mutex};
 
 fn fonts(ctx: &egui::Context) {
@@ -155,12 +155,15 @@ fn channels(ui: &mut Ui) {
 
 #[derive(PartialEq, Clone, Copy)]
 enum Tab { Chat, Subs, Video, Set }
-pub enum Msg { Verdict(Result<String, String>), Yt(Option<String>), Link(String), Dir(&'static str, PathBuf), Cookies(Result<usize, String>), File(u8, Option<PathBuf>), App(Result<update::Rel, String>, bool), AppDone(Result<(), String>), YtNew(Result<String, String>, bool), YtDone(Result<String, String>) }
+pub enum Msg { Verdict(Result<String, String>), Yt(Option<String>), Link(String), Dir(&'static str, PathBuf), Cookies(Result<usize, String>), File(u8, Option<PathBuf>), App(Result<update::Rel, String>, bool), AppDone(Result<(), String>), YtNew(Result<String, String>, bool), YtDone(Result<String, String>), Vtv(String, Result<vtv::Info, String>), Caught(String, Result<Vec<String>, String>) }
+/// Hộp chọn luồng của một video VTVGo. wait: đang chờ tiện ích bắt link, đặt false để thôi chờ.
+struct Pick { id: String, info: Option<Result<vtv::Info, String>>, sel: Option<usize>, wait: Option<Arc<AtomicBool>>, note: String }
+impl Drop for Pick { fn drop(&mut self) { if let Some(w) = &self.wait { w.store(false, Relaxed); } } }
 /// gửi kết quả của việc chạy nền về cửa sổ
 pub struct Bus { tx: mpsc::Sender<Msg>, ctx: egui::Context }
 impl Bus { pub fn send(&self, f: impl FnOnce() -> Msg + Send + 'static) { let (t, c) = (self.tx.clone(), self.ctx.clone()); std::thread::spawn(move || { let _ = t.send(f()); c.request_repaint(); }); } }
 struct App { tab: Tab, chat: ChatTab, bus: Bus, rel: Option<update::Rel>, yt_new: String, upd: Option<Arc<Mutex<f64>>>, subs: String, urls: String, note: (String, u8, std::time::Instant), logo: Option<egui::TextureHandle>, busy: bool, /// đã tự đọc danh sách kênh trong lần mở này
-    asked: bool, yt: String, rx: mpsc::Receiver<Msg>, log_open: bool, front: u8, ask_close: bool, really: bool, edits: std::collections::HashMap<&'static str, String> }
+    asked: bool, yt: String, rx: mpsc::Receiver<Msg>, log_open: bool, front: u8, ask_close: bool, really: bool, edits: std::collections::HashMap<&'static str, String>, pick: Option<Pick> }
 static FRAME: AtomicU8 = AtomicU8::new(0);
 
 pub fn run(url: Option<String>) {
@@ -191,15 +194,19 @@ impl App {
             let send = |m| { let _ = t.lock().unwrap().send(m); c.request_repaint(); };
             send(Msg::Yt(ytdlp::version()));
             update::sweep();
+            if jobs::overall().0 == 0 { vtv::sweep(); }
             let due = |k: &str, h: f64| now() as f64 - st::get(k).as_f64().unwrap_or(0.0) > h * 3600.0;
             if due("app_checked", 20.0) { send(Msg::App(update::latest(), false)); }
             if due("ytdlp_checked", 168.0) { send(Msg::YtNew(update::ytdlp_latest(), false)); }
         });
-        let mut a = App { tab: match st::text("tab", "chat").as_str() { "video" => Tab::Video, "subs" => Tab::Subs, _ => Tab::Chat }, chat: ChatTab::new(), bus: Bus { tx: tx.clone(), ctx: cc.egui_ctx.clone() }, rel: None, yt_new: String::new(), upd: None, subs: String::new(), urls: String::new(), note: (String::new(), 0, std::time::Instant::now()), logo: None, busy: false, asked: false, yt: String::new(), rx, log_open: st::flag("log_open", false), front: 0, ask_close: false, really: false, edits: Default::default() };
+        let mut a = App { tab: match st::text("tab", "chat").as_str() { "video" => Tab::Video, "subs" => Tab::Subs, _ => Tab::Chat }, chat: ChatTab::new(), bus: Bus { tx: tx.clone(), ctx: cc.egui_ctx.clone() }, rel: None, yt_new: String::new(), upd: None, subs: String::new(), urls: String::new(), note: (String::new(), 0, std::time::Instant::now()), logo: None, busy: false, asked: false, yt: String::new(), rx, log_open: st::flag("log_open", false), front: 0, ask_close: false, really: false, edits: Default::default(), pick: None };
+        #[cfg(debug_assertions)]
+        if let Ok(s) = std::env::var("CHAT_OVERLAY_TEST_URLS") { a.urls = s; }
         if let Some(u) = url { a.take_link(u); }
         a
     }
     fn take_link(&mut self, u: String) {
+        if u.is_empty() { self.front = 3; return; } // app được mở lần nữa: chỉ đưa cửa sổ này lên
         self.tab = Tab::Video;
         if !video_ids(&self.urls).iter().any(|v| video_id(&u).as_ref() == Some(v)) { if !self.urls.is_empty() && !self.urls.ends_with('\n') { self.urls.push('\n'); } self.urls.push_str(&u); }
         self.say(t!("Đã nhận link. Bấm Thêm vào hàng đợi để tải.", "Got a link. Press Add to queue to download."), 1);
@@ -227,9 +234,80 @@ impl App {
         let del = st::flag("video_del_src", false);
         let ch = if kind == "subs" { chosen() } else { vec![] };
         let n = jobs::add(ids.iter().map(|v| { let mut j = Job::new(v, kind, d.clone(), h, &lang, del); j.chans = ch.clone(); j }).collect());
+        // link VTVGo trong cùng ô: app tự lấy luồng index.m3u8 khi tới lượt
+        let v = if kind == "subs" { vec![] } else { vtv::ids(text) };
+        let n = n + jobs::add(v.iter().map(|i| Job::new(i, "vtv", d.clone(), 0, "", false)).collect());
         text.clear();
-        let old = ids.len() - n;
+        let old = ids.len() + v.len() - n;
         self.say(if old == 0 { t!("Đã thêm {n} video vào hàng đợi.", "Added {n} videos to the queue.") } else { t!("Đã thêm {n} video, {old} video đã có sẵn trong hàng đợi.", "Added {n} videos, {old} were already in the queue.") }, 1);
+    }
+    fn ask_vtv(&mut self, id: String) {
+        self.pick = Some(Pick { id: id.clone(), info: None, sel: None, wait: None, note: String::new() });
+        self.bus.send(move || { let r = vtv::lookup(&id); Msg::Vtv(id, r) });
+    }
+    /// Danh sách luồng VTVGo: chọn sẵn index.m3u8, người dùng đổi được rồi mới tải.
+    fn pick_box(&mut self, ctx: &egui::Context) {
+        let Some(mut p) = self.pick.take() else { return };
+        let (mut close, mut go, mut again, mut watch) = (false, None, false, false);
+        let m = egui::Modal::new("vtv".into()).frame(modal(ctx)).show(ctx, |ui| {
+            ui.set_width((ctx.screen_rect().width() - 80.0).min(640.0));
+            ui.label(b(t!("Chọn luồng VTVGo", "Choose a VTVGo stream")).size(16.0));
+            match &p.info {
+                None => { ui.horizontal(|ui| { ui.spinner(); ui.label(t!("Đang hỏi VTVGo…", "Asking VTVGo…")); }); }
+                Some(Err(e)) => { ui.label(RichText::new(e).color(th().bad)); }
+                Some(Ok(i)) => {
+                    let s = i.dur as u64;
+                    ui.label(format!("{}{}", if i.title.is_empty() { &i.id } else { &i.title }, if s > 0 { format!("  ({}:{:02}:{:02})", s / 3600, s / 60 % 60, s % 60) } else { String::new() }));
+                    if let Some(w) = vtv::blocked(i, true) { ui.label(RichText::new(w).size(13.0).color(th().warn)); }
+                    egui::ScrollArea::vertical().id_salt("luong").max_height(230.0).show(ui, |ui| for (k, x) in i.streams.iter().enumerate() {
+                        let what = if x.drm { t!("có khoá DRM, không tải được", "DRM protected, cannot be downloaded") } else if x.usable() { String::new() } else { t!("dạng {} chưa hỗ trợ", "{} is not supported"; x.kind) };
+                        let from = if x.caught { t!("bắt trong trình duyệt", "caught in the browser") } else { t!("VTVGo đưa", "from VTVGo") };
+                        ui.add_enabled_ui(x.usable() && !i.live, |ui| {
+                            let r = ui.radio(p.sel == Some(k), b(vtv::name(&x.url)));
+                            if mark(&format!("luong-{k}"), r).on_hover_text(x.url.split('?').next().unwrap_or("")).clicked() { p.sel = Some(k); }
+                            ui.indent(k, |ui| ui.add(egui::Label::new(small([from, vtv::host(&x.url).to_string(), what].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "))).truncate()));
+                        });
+                    });
+                }
+            }
+            if !p.note.is_empty() { ui.horizontal(|ui| { if p.wait.is_some() { ui.spinner(); } ui.add(egui::Label::new(small(&p.note)).wrap()); }); }
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                let url = p.sel.and_then(|k| p.info.as_ref()?.as_ref().ok()?.streams.get(k)).map(|x| x.url.clone());
+                if mark("vtv-go", ui.add_enabled(url.is_some(), primary(t!("Tải luồng này", "Download this stream")))).clicked() { go = url; }
+                if mark("vtv-again", ui.add_enabled(p.info.is_some(), egui::Button::new(t!("Lấy lại danh sách", "Refresh the list")))).clicked() { again = true; }
+                if mark("vtv-catch", ui.add_enabled(p.info.is_some() && p.wait.is_none(), egui::Button::new(t!("Bắt luồng trong trình duyệt", "Catch in the browser")))).on_hover_text(t!("Mở trang video. Bấm phát vài giây, tiện ích ChatOverlay sẽ gửi link về đây.", "Opens the video page. Play it for a few seconds and the ChatOverlay extension sends the address here.")).clicked() { watch = true; }
+                if mark("vtv-close", ui.button(t!("Đóng", "Close"))).clicked() { close = true; }
+            });
+        });
+        if close || m.should_close() { return; }
+        if let Some(u) = go {
+            let mut j = Job::new(&p.id, "vtv", st::dir("video_dir"), 0, "", false);
+            (j.link, j.title) = (u, p.info.as_ref().and_then(|i| i.as_ref().ok()).map(|i| i.title.clone()).unwrap_or_default());
+            let n = jobs::add(vec![j]);
+            self.urls.clear();
+            self.say(if n > 0 { t!("Đã thêm video VTVGo vào hàng đợi.", "Added the VTVGo video to the queue.") } else { t!("Video này đã có sẵn trong hàng đợi.", "This video is already in the queue.") }, 1);
+            return;
+        }
+        if again { let id = p.id.clone(); drop(p); return self.ask_vtv(id); }
+        if watch {
+            let (on, id) = (Arc::new(AtomicBool::new(true)), p.id.clone());
+            (p.wait, p.note) = (Some(on.clone()), t!("Đang chờ link từ trình duyệt. Hãy bấm phát video ở trang vừa mở.", "Waiting for the browser. Press play on the page that just opened."));
+            if std::env::var_os("CHAT_OVERLAY_TEST_NOREG").is_none() { open_path(&vtv::page(&id)); }
+            self.bus.send(move || {
+                let r = (|| {
+                    if !cookies::can_catch() { return Err(t!("Trình duyệt chưa nối với tiện ích ChatOverlay 1.4. Mở chrome://extensions, nạp lại tiện ích từ thư mục browser-extension cạnh app, rồi tải lại trang VTVGo.", "No browser is connected through the ChatOverlay 1.4 extension. Open chrome://extensions, reload the extension from the browser-extension folder next to the app, then reload the VTVGo page.")); }
+                    for _ in 0..60 {
+                        let l = cookies::captures(&id);
+                        if !l.is_empty() || !on.load(Relaxed) { return Ok(l); }
+                        std::thread::sleep(std::time::Duration::from_secs(2));
+                    }
+                    Err(t!("Chờ 2 phút mà chưa thấy link nào. Hãy tải lại trang VTVGo, bấm phát rồi thử lại.", "No address arrived in 2 minutes. Reload the VTVGo page, press play, then try again."))
+                })();
+                Msg::Caught(id, r)
+            });
+        }
+        self.pick = Some(p);
     }
     /// Câu báo hiện ở mép trên phần giữa rồi tự tắt; câu báo lỗi ở lại lâu hơn và luôn có trong Nhật ký.
     fn toast(&mut self, ctx: &egui::Context) {
@@ -267,10 +345,10 @@ impl App {
             let mut n = 0;
             ui.allocate_ui_with_layout(Vec2::new(w - s - 12.0, h), Layout::top_down(Align::Min), |ui| {
                 ui.label(small(tip));
-                let (text, hs) = if subs { (&mut self.subs, "https://www.youtube.com/watch?v=…\nhttps://studio.youtube.com/video/…") } else { (&mut self.urls, "https://www.youtube.com/watch?v=…") };
+                let (text, hs) = if subs { (&mut self.subs, "https://www.youtube.com/watch?v=…\nhttps://studio.youtube.com/video/…") } else { (&mut self.urls, "https://www.youtube.com/watch?v=…\nhttps://vtvgo.vn/watch/…") };
                 let left = ui.available_height();
                 egui::ScrollArea::vertical().id_salt("links").max_height(left).show(ui, |ui| mark("links", ui.add(egui::TextEdit::multiline(text).hint_text(hint(hs)).min_size(Vec2::new(0.0, left)).desired_width(f32::INFINITY).margin(Margin::symmetric(11, 9)))));
-                n = video_ids(text).len();
+                n = video_ids(text).len() + if subs { 0 } else { vtv::ids(text).len() };
             });
             ui.allocate_ui_with_layout(Vec2::new(s, h), Layout::top_down(Align::Min), |ui| card(ui, |ui| { ui.set_min_height(h - 26.0); side(self, ui, n); }));
         });
@@ -303,14 +381,16 @@ impl App {
         });
     }
     fn video_tab(&mut self, ui: &mut Ui) {
-        self.split(ui, t!("Dán link các video, mỗi dòng một link. App chọn bản nét nhất: Premium hoặc VP9 thì đổi sang H.264 (_final.mp4) cho DaVinci, AV1 và H.264 giữ nguyên.", "Paste video links, one per line. The sharpest version is picked: Premium or VP9 is converted to H.264 (_final.mp4) for DaVinci, AV1 and H.264 are kept as is."), 268.0, |a, ui, n| {
+        let v = vtv::ids(&self.urls);
+        self.split(ui, if !v.is_empty() { t!("Link VTVGo: app tự lấy luồng index.m3u8 và luôn tải cả hình lẫn tiếng, mục Tải gì chỉ dùng cho YouTube. Muốn tự chọn luồng thì để đúng một link rồi bấm Chọn luồng VTVGo.", "VTVGo links: the app takes the index.m3u8 stream and always saves video with audio; the Download option is for YouTube only. To choose the stream yourself, leave one link and press Choose VTVGo stream.") } else { t!("Dán link các video YouTube hoặc VTVGo, mỗi dòng một link. App chọn bản nét nhất: Premium hoặc VP9 thì đổi sang H.264 (_final.mp4) cho DaVinci, AV1 và H.264 giữ nguyên.", "Paste YouTube or VTVGo links, one per line. The sharpest version is picked: Premium or VP9 is converted to H.264 (_final.mp4) for DaVinci, AV1 and H.264 are kept as is.") }, 268.0, |a, ui, n| {
             ui.label(small(t!("Tải gì", "Download")));
             let w = ui.available_width();
             pick(ui, "vk", "vkind", "both", &[("both", t!("Hình + tiếng (ghép lại)", "Video + audio (merged)")), ("video", t!("Chỉ hình", "Video only")), ("audio", t!("Chỉ tiếng (m4a gốc)", "Audio only (original m4a)")), ("all", t!("Hình + tiếng + chat", "Video + audio + chat")), ("all_sep", t!("Hình riêng + tiếng riêng + chat", "Separate video + audio + chat"))], w);
             a.place(ui, t!("Lưu video vào", "Save videos to"), "video_dir");
             let mut d = st::flag("video_del_src", false);
             line(ui, t!("Xoá file gốc sau khi đổi H.264", "Delete the source after H.264"), |ui| if toggle(ui, &mut d).changed() { st::set("video_del_src", json!(d)); });
-            if full(ui, n == 1 && !a.busy, 30.0, egui::Button::new(t!("Kiểm tra định dạng", "Check formats"))).on_disabled_hover_text(t!("Dán đúng một link để kiểm tra", "Paste exactly one link to check")).clicked() {
+            if n == 1 && v.len() == 1 { if mark("vtv-pick", full(ui, true, 30.0, egui::Button::new(t!("Chọn luồng VTVGo", "Choose VTVGo stream")))).clicked() { a.ask_vtv(v[0].clone()); } }
+            else if full(ui, n == 1 && !a.busy, 30.0, egui::Button::new(t!("Kiểm tra định dạng", "Check formats"))).on_disabled_hover_text(t!("Dán đúng một link để kiểm tra", "Paste exactly one link to check")).clicked() {
                 a.busy = true;
                 a.log_open = true;
                 a.say(t!("Đang đọc danh sách định dạng…", "Reading the format list…"), 0);
@@ -429,7 +509,7 @@ const ROW: f32 = 37.0;
 /// Một dòng của hàng đợi: tên, tình trạng, tiến độ, nút.
 fn item(ui: &mut Ui, j: &Job, here: bool) {
     let t = th();
-    let kind = match j.kind.as_str() { "subs" => t!("Phụ đề", "Captions"), "video" => t!("Chỉ hình", "Video only"), "audio" => t!("Chỉ tiếng", "Audio only"), "all" | "all_sep" => t!("Video + chat", "Video + chat"), "chat" => t!("Live chat", "Live chat"), _ => "Video".into() };
+    let kind = match j.kind.as_str() { "subs" => t!("Phụ đề", "Captions"), "video" => t!("Chỉ hình", "Video only"), "audio" => t!("Chỉ tiếng", "Audio only"), "all" | "all_sep" => t!("Video + chat", "Video + chat"), "chat" => t!("Live chat", "Live chat"), "vtv" => "VTVGo".into(), _ => "Video".into() };
     let who = if j.auto { t!(", app khác giao", ", from another app") } else { String::new() };
     let (s, c) = match j.state {
         State::Wait => (t!("Đang chờ", "Waiting"), t.dim),
@@ -491,6 +571,17 @@ impl eframe::App for App {
                     Err(e) => if manual { self.say(t!("Không kiểm tra được bản mới: {e}", "Could not check for updates: {e}"), 2); }
                 } }
                 Msg::YtDone(r) => { self.upd = None; match r { Ok(v) => { self.say(t!("Đã cập nhật yt-dlp {v}.", "yt-dlp updated to {v}."), 1); self.yt = v; self.yt_new.clear(); } Err(e) => self.say(t!("Không cập nhật được yt-dlp: {e}", "Could not update yt-dlp: {e}"), 2) } }
+                Msg::Vtv(id, r) => if let Some(p) = self.pick.as_mut().filter(|p| p.id == id) { p.sel = r.as_ref().ok().filter(|i| !i.live).and_then(|i| vtv::best(&i.streams)); p.info = Some(r); },
+                Msg::Caught(id, r) => if let Some(p) = self.pick.as_mut().filter(|p| p.id == id) {
+                    p.wait = None;
+                    match r {
+                        Ok(l) => {
+                            if !matches!(p.info, Some(Ok(_))) { p.info = Some(Ok(vtv::Info { id, ..Default::default() })); }
+                            if let Some(Ok(i)) = &mut p.info { let had = i.streams.len(); vtv::join(&mut i.streams, l); p.note = if i.streams.len() > had { t!("Đã nhận link từ trình duyệt.", "Got the address from the browser.") } else { t!("Trình duyệt phát đúng luồng đã có trong danh sách.", "The browser plays the stream already listed.") }; if p.sel.is_none() && !i.live { p.sel = vtv::best(&i.streams); } }
+                        }
+                        Err(e) => p.note = e,
+                    }
+                },
                 Msg::Link(u) => self.take_link(u),
                 Msg::Dir(k, p) => if !p.as_os_str().is_empty() { let s = p.to_string_lossy().into_owned(); self.edits.insert(k, s.clone()); st::set(k, json!(s)); },
                 Msg::Cookies(r) => { self.busy = false; match r { Ok(n) => self.say(t!("Đọc được {n} kênh. Chọn ở ô Lấy từ kênh.", "Found {n} channels. Choose in From channel."), 1), Err(e) => self.say(e, 2) } }
@@ -510,6 +601,7 @@ impl eframe::App for App {
         taskbar::set(if run > 0 { taskbar::State::Run } else { taskbar::State::Off }, p);
         if run > 0 { ctx.request_repaint_after(std::time::Duration::from_millis(200)); } else { ctx.request_repaint_after(std::time::Duration::from_secs(1)); }
         if ctx.input(|i| i.viewport().close_requested()) && run > 0 && !self.really { ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose); self.ask_close = true; }
+        self.pick_box(ctx);
         let left = jobs::leftover();
         if !left.is_empty() {
             egui::Modal::new("left".into()).frame(modal(ctx)).show(ctx, |ui| {

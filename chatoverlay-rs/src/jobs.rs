@@ -1,7 +1,7 @@
 //! Hàng đợi tải: nhiều video cùng lúc, mỗi video có tiến độ, tạm dừng, huỷ, thử lại riêng.
 //! Lưu trong hang-doi.json nên đóng app rồi mở lại vẫn còn. Một video lỗi không ảnh hưởng video khác.
 use crate::proc::Ctl;
-use crate::{cookies, dl, ffmpeg, formats, settings as st, srt, studio, ytdlp};
+use crate::{cookies, dl, ffmpeg, formats, settings as st, srt, studio, vtv, ytdlp};
 use crate::util::*;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -17,9 +17,10 @@ impl State {
 #[derive(Clone)]
 pub struct Job {
     pub id: u64, pub vid: String, pub title: String,
-    /// subs | both | video | audio | all | all_sep
+    /// subs | both | video | audio | all | all_sep | chat | vtv (video của VTVGo, vid là mã trên vtvgo.vn)
     pub kind: String, pub dir: PathBuf, pub max_h: u32, pub lang: String, /// kênh được chọn để hỏi Studio, trống là mọi kênh
-    pub chans: Vec<String>, pub del_src: bool,
+    pub chans: Vec<String>, pub del_src: bool, /// luồng VTVGo người dùng đã chọn, trống là app tự chọn index.m3u8
+    pub link: String,
     pub state: State, pub phase: String, /// 0..1, âm là chưa biết
     pub pct: f64, pub speed: f64, pub total: f64, pub msg: String, pub files: Vec<String>,
     /// tệp do chính việc này tạo ra; hoàn tác chỉ được đụng tới những tệp này
@@ -32,21 +33,22 @@ pub struct Job {
 impl Job {
     pub fn new(vid: &str, kind: &str, dir: PathBuf, max_h: u32, lang: &str, del_src: bool) -> Job {
         static N: AtomicU64 = AtomicU64::new(0);
-        Job { id: now_ms() * 1000 + N.fetch_add(1, Relaxed) % 1000, vid: vid.into(), title: String::new(), kind: kind.into(), dir, max_h, lang: lang.into(), chans: vec![], del_src, state: State::Wait, phase: String::new(), pct: -1.0, speed: 0.0, total: 0.0, msg: String::new(), files: vec![], made: vec![], fill: true, go: false, auto: false, tries: 0, not_before: 0, ctl: Default::default() }
+        Job { id: now_ms() * 1000 + N.fetch_add(1, Relaxed) % 1000, vid: vid.into(), title: String::new(), kind: kind.into(), dir, max_h, lang: lang.into(), chans: vec![], del_src, link: String::new(), state: State::Wait, phase: String::new(), pct: -1.0, speed: 0.0, total: 0.0, msg: String::new(), files: vec![], made: vec![], fill: true, go: false, auto: false, tries: 0, not_before: 0, ctl: Default::default() }
     }
-    pub fn url(&self) -> String { format!("https://www.youtube.com/watch?v={}", self.vid) }
+    pub fn url(&self) -> String { if self.kind == "vtv" { return vtv::page(&self.vid); } format!("https://www.youtube.com/watch?v={}", self.vid) }
     pub fn name(&self) -> &str { if self.title.is_empty() { &self.vid } else { &self.title } }
-    fn save(&self) -> Value { json!({"id": self.id, "vid": self.vid, "title": self.title, "kind": self.kind, "dir": self.dir.to_string_lossy(), "maxH": self.max_h, "lang": self.lang, "chans": self.chans, "delSrc": self.del_src, "state": self.state.code(), "msg": self.msg, "files": self.files, "made": self.made, "fill": self.fill, "auto": self.auto, "total": self.total}) }
+    fn save(&self) -> Value { json!({"id": self.id, "vid": self.vid, "title": self.title, "kind": self.kind, "dir": self.dir.to_string_lossy(), "maxH": self.max_h, "lang": self.lang, "chans": self.chans, "delSrc": self.del_src, "link": self.link, "state": self.state.code(), "msg": self.msg, "files": self.files, "made": self.made, "fill": self.fill, "auto": self.auto, "total": self.total}) }
     fn load(v: &Value) -> Option<Job> {
-        let vid = v["vid"].as_str().and_then(video_id)?;
+        let vid = if v["kind"] == "vtv" { v["vid"].as_str().filter(|s| vtv::valid(s))?.to_string() } else { v["vid"].as_str().and_then(video_id)? };
         let g = |k: &str| v[k].as_str().unwrap_or("").to_string();
         let mut j = Job::new(&vid, &g("kind"), g("dir").into(), v["maxH"].as_u64().unwrap_or(0) as u32, &g("lang"), v["delSrc"] == true);
-        if !["subs", "both", "video", "audio", "all", "all_sep", "chat"].contains(&j.kind.as_str()) || !j.dir.is_absolute() { return None; }
+        if !["subs", "both", "video", "audio", "all", "all_sep", "chat", "vtv"].contains(&j.kind.as_str()) || !j.dir.is_absolute() { return None; }
         (j.id, j.title, j.state, j.msg, j.total) = (v["id"].as_u64()?, g("title"), State::of(&g("state")), g("msg"), v["total"].as_f64().unwrap_or(0.0));
         j.chans = v["chans"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
         j.files = v["files"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
         j.made = v["made"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
         (j.fill, j.auto) = (v["fill"] != false, v["auto"] == true);
+        j.link = Some(g("link")).filter(|u| vtv::good(u)).unwrap_or_default();
         Some(j)
     }
 }
@@ -181,6 +183,7 @@ fn clean(j: &Job) {
     if j.state == State::Done { return; }
     // việc khác của cùng video còn cần phần tải dở
     if q().iter().any(|x| x.id != j.id && x.vid == j.vid && x.dir == j.dir && !matches!(x.state, State::Done | State::Failed)) { return; }
+    if j.kind == "vtv" { vtv::clean(&j.dir, &j.vid); return; }
     let tag = format!("[{}]", j.vid);
     for e in std::fs::read_dir(&j.dir).into_iter().flatten().flatten() {
         let n = e.file_name().to_string_lossy().into_owned();
@@ -307,7 +310,7 @@ fn phase(j: &Job, s: String, pct: f64) { edit(j.id, |x| { x.phase = s; x.pct = p
 fn work(j: &Job) -> Result<Vec<PathBuf>, String> {
     std::fs::create_dir_all(&j.dir).map_err(|e| t!("Không ghi được vào thư mục {}: {e}", "Cannot write to the folder {}: {e}"; j.dir.display()))?;
     if !writable(&j.dir) { return Err(t!("Không ghi được vào thư mục {}.", "Cannot write to the folder {}."; j.dir.display())); }
-    if j.kind == "subs" { subs(j).map(|p| vec![p]) } else { video(j) }
+    match j.kind.as_str() { "subs" => subs(j).map(|p| vec![p]), "vtv" => vtvgo(j).map(|p| vec![p]), _ => video(j) }
 }
 /// ghi nhớ tệp do việc này tạo ra
 fn made(j: &Job, p: &Path) { let s = p.to_string_lossy().into_owned(); edit(j.id, |x| if !x.made.contains(&s) { x.made.push(s) }); }
@@ -360,6 +363,43 @@ fn subs(j: &Job) -> Result<PathBuf, String> {
             _ => t!("Không tài khoản nào đang đăng nhập quản lý video này. {e}", "None of the signed-in accounts manages this video. {e}"),
         }),
     }
+}
+/// Video của VTVGo: xin danh sách luồng mới, chọn luồng, tải bằng N_m3u8DL-CLI, đặt lại tên.
+fn vtvgo(j: &Job) -> Result<PathBuf, String> {
+    vtv::tool()?;
+    phase(j, t!("Đang hỏi VTVGo", "Asking VTVGo"), -1.0);
+    // đã có luồng người dùng chọn thì vẫn tải được dù VTVGo không trả lời
+    let i = match vtv::lookup(&j.vid) { Ok(i) => i, Err(_) if !j.link.is_empty() => vtv::Info { id: j.vid.clone(), title: j.title.clone(), ..Default::default() }, Err(e) => return Err(e) };
+    stopped(j)?;
+    if !i.title.is_empty() { edit(j.id, |x| x.title = i.title.clone()); }
+    let out = j.dir.join(format!("{} [{}].mp4", file_name(if i.title.is_empty() { &j.vid } else { &i.title }), j.vid));
+    if out.is_file() { log(t!("Video này đã có sẵn: {}", "This video is already here: {}"; out.display())); return Ok(out); }
+    let same = |u: &str| i.streams.iter().find(|s| s.usable() && s.url.split('?').next() == u.split('?').next()).map(|s| s.url.clone());
+    // luồng đã chọn: lấy link mới nhất của đúng luồng đó; VTVGo không còn đưa nó thì vẫn thử link cũ
+    let url = if j.link.is_empty() || i.live { if let Some(w) = vtv::blocked(&i, false) { return Err(w); } i.streams[vtv::best(&i.streams).ok_or("stream")?].url.clone() } else { same(&j.link).unwrap_or_else(|| j.link.clone()) };
+    log(t!("── {} (VTVGo)\n   Luồng: {}, từ {}", "── {} (VTVGo)\n   Stream: {}, from {}"; if i.title.is_empty() { &j.vid } else { &i.title }, vtv::name(&url), vtv::host(&url)));
+    // chưa biết dung lượng: ước theo 4,4 Mbit/s, tính cả các đoạn rời lẫn tệp ghép
+    let _r = reserve(j, i.dur.max(600.0) * 550e3 * 2.0)?;
+    let tmp = vtv::temp(&j.dir, &j.vid, &url);
+    phase(j, t!("Đang tải", "Downloading"), -1.0);
+    let tick = Mutex::new((0u64, 0.0f64, 0.0f64));
+    let f = vtv::fetch(&url, &tmp, i.dur, &j.ctl, &|s| match s {
+        vtv::Step::Get(p) => {
+            let (mut t, ms) = (tick.lock().unwrap(), now_ms());
+            // lần đầu chỉ lấy mốc: phần đã có từ trước không tính vào tốc độ
+            if t.0 > 0 && ms > t.0 { let v = (p.got - t.1).max(0.0) * 1000.0 / (ms - t.0) as f64; t.2 = if t.2 == 0.0 { v } else { 0.6 * t.2 + 0.4 * v }; }
+            (t.0, t.1) = (ms, p.got);
+            let v = t.2;
+            edit(j.id, |x| { x.phase = t!("Đang tải", "Downloading"); x.pct = p.pct.min(0.999); x.speed = v; if p.total > 0.0 { x.total = p.total; } });
+        }
+        vtv::Step::Join => phase(j, t!("Đang ghép các đoạn", "Joining the pieces"), -1.0),
+    })?;
+    if j.ctl.why() == 2 { return Err("stop".into()); }
+    std::fs::rename(&f, &out).map_err(|e| t!("Không ghi được {}: {e}", "Cannot write {}: {e}"; out.display()))?;
+    made(j, &out);
+    edit(j.id, |x| x.total = std::fs::metadata(&out).map(|m| m.len() as f64).unwrap_or(x.total));
+    let _ = std::fs::remove_dir_all(&tmp);
+    Ok(out)
 }
 /// (có phải tự động, địa chỉ json3, ngôn ngữ)
 fn pick_sub(info: &Value, want: &str) -> Option<(bool, String, String)> {
@@ -640,6 +680,20 @@ mod tests {
         let mut j = job("ddddddddddd"); (j.state, j.auto, j.made, j.fill) = (State::Paused, true, vec!["m".into()], false);
         let k = Job::load(&j.save()).unwrap();
         assert!(k.state == State::Paused && k.auto && k.made == ["m"] && !k.fill);
+        // việc VTVGo còn nguyên sau khi mở lại app, link lạ trong tệp thì bỏ
+        let mut j = Job::new("58zS", "vtv", d.clone(), 0, "", false);
+        j.link = "https://a.example.net/index.m3u8?t=1".into();
+        let k = Job::load(&j.save()).unwrap();
+        assert!(k.vid == "58zS" && k.link == j.link && k.url() == "https://vtvgo.vn/watch/58zS");
+        j.link = "file:///c:/x.m3u8".into();
+        assert!(Job::load(&j.save()).unwrap().link.is_empty());
+        j.vid = "../x".into();
+        assert!(Job::load(&j.save()).is_none());
+        let p3 = vtv::temp(&d, "58zS", "https://a.example.net/index.m3u8");
+        std::fs::create_dir_all(&p3).unwrap();
+        add(vec![Job::new("58zS", "vtv", d.clone(), 0, "", false)]);
+        remove(list()[0].id);
+        assert!(!p3.exists());
         // Tạm dừng tất cả: việc đang chạy về chờ, việc mới cũng chờ
         set_hold(true);
         add(vec![job("eeeeeeeeeee")]);

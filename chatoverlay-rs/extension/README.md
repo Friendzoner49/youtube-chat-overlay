@@ -2,6 +2,8 @@
 
 **English** — A minimal, local-only Chrome/Edge extension that gives the ChatOverlay app your YouTube login cookies, using the browser's own official `chrome.cookies` API (the same mechanism extensions like *Get cookies.txt LOCALLY* use). Nothing is uploaded anywhere.
 
+**VTVGo (from 1.4):** on vtvgo.vn only, it notes the address of the `.m3u8` playlist of the video you are playing, so the app can list it when VTVGo does not give the app a stream directly. Addresses stay in the browser's memory and are gone when it closes.
+
 **Why this exists:** the app's own "Get cookies" button reads the browser's cookie database directly, which only works while the browser is fully closed (the database is locked while it's running). This extension reads cookies through the browser itself instead, so it works with the browser left open.
 
 **Two ways it's used, once installed:**
@@ -19,6 +21,8 @@
 ---
 
 **Tiếng Việt** — Tiện ích mở rộng nhỏ, chạy hoàn toàn cục bộ cho Chrome/Edge, cho app ChatOverlay quyền dùng cookie đăng nhập YouTube của bạn, qua đúng API `chrome.cookies` chính thức của trình duyệt (giống cách tiện ích *Get cookies.txt LOCALLY* hoạt động). Không gửi gì lên mạng.
+
+**VTVGo (từ bản 1.4):** chỉ trên vtvgo.vn, tiện ích ghi lại địa chỉ `.m3u8` của video bạn đang phát, để app đưa vào danh sách khi VTVGo không đưa luồng thẳng cho app. Địa chỉ chỉ nằm trong bộ nhớ trình duyệt, đóng trình duyệt là mất.
 
 **Vì sao cần tiện ích này:** nút "Lấy cookies" trong app đọc thẳng file database của trình duyệt, nên chỉ chạy được khi trình duyệt đã đóng hẳn (file bị khoá lúc đang chạy). Tiện ích này đọc cookie qua chính trình duyệt thay vì đọc file, nên dùng được cả khi trình duyệt đang mở.
 

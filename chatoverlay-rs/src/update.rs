@@ -99,7 +99,7 @@ fn swap(src: &Path, dst: &Path, old: &Path) -> Result<(), String> {
     r
 }
 /// mở bản mới rồi app này tự đóng
-pub fn restart() { let _ = std::process::Command::new(app_dir().join("ChatOverlay.exe")).current_dir(app_dir()).spawn(); }
+pub fn restart() { let _ = std::process::Command::new(app_dir().join("ChatOverlay.exe")).arg("--restarted").current_dir(app_dir()).spawn(); }
 /// dọn bản cũ còn lại sau khi cập nhật (tệp .exe cũ có thể còn đang được Chrome dùng: để lần sau)
 pub fn sweep() { let d = upd(); if d.is_dir() { let _ = std::fs::remove_dir_all(d); } }
 

@@ -76,6 +76,18 @@ pub fn from_extensions() -> Vec<Jar> {
     }
     o
 }
+/// Các link .m3u8 tiện ích (từ 1.4) bắt được khi trang vtvgo.vn/watch/<id> đang phát, mới nhất trước.
+pub fn captures(id: &str) -> Vec<String> {
+    let mut l: Vec<(f64, String)> = vec![];
+    for r in relays() {
+        let Ok(v) = ask(&r, json!({"cmd": "captures", "id": id}), 8) else { continue };
+        l.extend(v["items"].as_array().into_iter().flatten().filter(|i| i["id"] == id).filter_map(|i| Some((i["at"].as_f64().unwrap_or(0.0), i["url"].as_str()?.to_string()))));
+    }
+    l.sort_by(|a, b| b.0.total_cmp(&a.0));
+    l.into_iter().map(|x| x.1).collect()
+}
+/// Có trình duyệt nào đang nối với tiện ích biết bắt link không.
+pub fn can_catch() -> bool { relays().iter().any(|r| ask(r, json!({"cmd": "hello"}), 5).map(|h| h["catch"] == true).unwrap_or(false)) }
 pub fn connected() -> bool { !relays().is_empty() }
 /// Tiện ích có hỏi được Studio trong trang thật không (từ 1.3).
 pub fn can_page(r: &Relay) -> bool { ask(r, json!({"cmd": "hello"}), 5).map(|h| h["studio"] == true).unwrap_or(false) }

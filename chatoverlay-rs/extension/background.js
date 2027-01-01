@@ -67,6 +67,19 @@ async function inStudioPage(user, page, channel, tries) {
   return { status, json };
 }
 
+// Playlist addresses seen on vtvgo.vn (vtvgo.js), newest first. Kept in memory only: gone when the browser closes.
+let saving = Promise.resolve();
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (!msg || msg.cmd !== "vtv-m3u8" || sender.id !== chrome.runtime.id) return;
+  if (!/^https:\/\/(?:www\.)?vtvgo\.vn\//.test(sender.url || "")) return;
+  if (!/^[A-Za-z0-9_-]{2,64}$/.test(msg.id) || typeof msg.url !== "string" || msg.url.length > 4000) return;
+  saving = saving.then(async () => {
+    const { vtv = [] } = await chrome.storage.session.get("vtv");
+    const rest = vtv.filter((x) => x.url !== msg.url);
+    await chrome.storage.session.set({ vtv: [{ id: msg.id, url: msg.url, at: Date.now() }, ...rest].slice(0, 60) });
+  }).catch(() => {});
+});
+
 const HOST_NAME = "com.chatoverlay.native_host";
 let port = null;
 
@@ -88,6 +101,14 @@ function connect() {
       try {
         const { text, count } = await collectCookiesText();
         port.postMessage({ ok: true, cookies: text, count });
+      } catch (e) {
+        port.postMessage({ ok: false, error: String(e) });
+      }
+    }
+    if (msg.cmd === "captures") {
+      try {
+        const { vtv = [] } = await chrome.storage.session.get("vtv");
+        port.postMessage({ ok: true, items: vtv.filter((x) => x.id === msg.id) });
       } catch (e) {
         port.postMessage({ ok: false, error: String(e) });
       }

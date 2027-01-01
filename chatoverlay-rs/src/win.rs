@@ -12,6 +12,25 @@ pub fn recycle(p: &std::path::Path) -> bool {
     o.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING) as u16;
     unsafe { SHFileOperationW(&mut o) == 0 && o.fAnyOperationsAborted == 0 }
 }
+/// Đưa cửa sổ của app đang chạy (pid) lên trước, kể cả khi nó đang thu nhỏ. Windows chỉ cho phép việc này từ
+/// chương trình người dùng vừa mở, nên lần mở thứ hai phải tự làm.
+pub fn raise(pid: u32) {
+    use windows_sys::Win32::{Foundation::{HWND, LPARAM}, UI::WindowsAndMessaging::*};
+    unsafe extern "system" fn each(h: HWND, want: LPARAM) -> i32 {
+        let (mut p, mut b) = (0u32, [0u16; 32]);
+        GetWindowThreadProcessId(h, &mut p);
+        let n = GetWindowTextW(h, b.as_mut_ptr(), b.len() as i32).max(0) as usize;
+        if p as LPARAM != want || IsWindowVisible(h) == 0 || String::from_utf16_lossy(&b[..n]) != "ChatOverlay" { return 1; }
+        if IsIconic(h) != 0 { ShowWindow(h, SW_RESTORE); }
+        SetForegroundWindow(h);
+        0
+    }
+    if pid != 0 { unsafe { EnumWindows(Some(each), pid as LPARAM); } }
+}
+pub fn tell(s: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    unsafe { MessageBoxW(std::ptr::null_mut(), w(s).as_ptr(), w("ChatOverlay").as_ptr(), MB_OK | MB_ICONINFORMATION) };
+}
 pub fn reg_get(key: &str, name: &str) -> Option<String> {
     let mut n = 0u32;
     unsafe {

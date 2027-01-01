@@ -9,7 +9,7 @@ const HELP: &str = "ChatOverlay CHAT.live_chat.json|LINK [-o FILE] [--video FILE
   [--font-bold FILE] [--ffmpeg DIR] [--work-dir DIR] [--cache-dir DIR] [--download-dir DIR] [--encoder NAME] [--preview T] [--lang vi|en]
   [--ignore-mismatch]
 ChatOverlay --subs LINK... [--out DIR] [--sub-lang vi] [--channel @NAME]
-ChatOverlay --get LINK... [--kind both|video|audio|all|all_sep] [--max-height 1080] [--out DIR]
+ChatOverlay --get LINK... [--kind both|video|audio|all|all_sep] [--max-height 1080] [--out DIR]   (YouTube, VTVGo)
 ChatOverlay --version | --check-update | --update";
 
 fn parse(a: &[String]) -> Result<(Opt, Option<f64>, String), String> {

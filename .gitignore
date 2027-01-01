@@ -25,6 +25,8 @@ ffmpeg-min/
 !docs/*.png
 !assets/*.png
 !browser-extension/icons/*.png
+!chatoverlay-rs/extension/icons/*.png
+!chatoverlay-rs/src/phong/*.png
 !examples/*.live_chat.json
 
 # standalone .exe build (python build_exe.py)

@@ -59,10 +59,37 @@ pub fn listen(on: impl Fn(String) + Send + 'static) {
         let _ = BufReader::new((&c).take(4096)).read_line(&mut s);
         let v: Value = serde_json::from_str(&s).unwrap_or(Value::Null);
         let ok = same(v["token"].as_str().unwrap_or(""), &t);
-        let _ = match v["url"].as_str().and_then(yt).filter(|_| ok) { Some(u) => { on(u); (&c).write_all(b"ok\n") } None => (&c).write_all(b"no\n") };
+        // url trống: app vừa được mở lần nữa, chỉ cần đưa cửa sổ này lên
+        let _ = match v["url"].as_str().and_then(|u| if u.is_empty() { Some(String::new()) } else { yt(u) }).filter(|_| ok) { Some(u) => { on(u); (&c).write_all(b"ok\n") } None => (&c).write_all(b"no\n") };
     });
 }
 pub fn close() { if read_json(&file())["token"].as_str() == Some(MINE.lock().unwrap().as_str()) { let _ = std::fs::remove_file(file()); } }
+
+/// Mỗi tài khoản chỉ mở một cửa sổ app. Trả về true nếu lần mở này được chạy tiếp; không thì đã đưa cửa sổ đang mở lên
+/// (kèm link nếu có). Khoá là khoá tệp của hệ điều hành nên app tắt kiểu gì cũng tự nhả.
+/// restarted: app tự mở lại sau khi cập nhật, phải đợi bản cũ đóng chứ không nhường cho nó.
+/// One window per user: a second start hands over to the open window and quits.
+pub fn only(url: Option<&str>, restarted: bool) -> bool {
+    static HELD: std::sync::OnceLock<std::fs::File> = std::sync::OnceLock::new();
+    let Ok(f) = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(data_dir().join("app.lock")) else { return true };
+    for _ in 0..80 {
+        match f.try_lock() {
+            Ok(()) => { let _ = HELD.set(f); return true; }
+            Err(std::fs::TryLockError::Error(_)) => return true, // ổ không hỗ trợ khoá: thà mở được app
+            Err(std::fs::TryLockError::WouldBlock) => {}
+        }
+        // cửa sổ kia có thể còn đang khởi động hoặc đang đóng: thử lại tới 20 giây
+        if !restarted && send(url.unwrap_or("")) {
+            #[cfg(windows)]
+            crate::win::raise(read_json(&file())["pid"].as_u64().unwrap_or(0) as u32);
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    #[cfg(windows)]
+    crate::win::tell(&t!("ChatOverlay đang mở nhưng không phản hồi. Hãy đợi một lát, hoặc tắt nó trong Task Manager rồi mở lại.", "ChatOverlay is already open but not responding. Wait a moment, or end it in Task Manager and open it again."));
+    false
+}
 
 /// Đăng ký với Windows, chỉ cho tài khoản đang dùng (HKCU). chatoverlay:// đang thuộc bản ChatOverlay khác còn trên máy
 /// thì để nguyên; cầu nối tiện ích thì luôn trỏ về bản mở sau cùng (bản này trả lời được cả app cũ).
@@ -70,6 +97,7 @@ pub fn register() {
     #[cfg(windows)]
     {
         use crate::win::{reg_get, reg_set};
+        if std::env::var_os("CHAT_OVERLAY_TEST_NOREG").is_some() { return; } // chạy thử: không giành tiện ích của app đang dùng
         let Ok(exe) = std::env::current_exe() else { return };
         let e = exe.to_string_lossy().into_owned();
         let k = "Software\\Classes\\chatoverlay";
@@ -121,9 +149,11 @@ pub fn native_host() {
         let no = |e: &str| json!({"ok": false, "error": e});
         let r = if !same(v["token"].as_str().unwrap_or(""), &t) { no("unauthorized") } else {
             let mut e = x.lock().unwrap();
-            let new = crate::ytdlp::vkey(&e.ver) >= vec![1, 3];
+            let (new, catch) = (crate::ytdlp::vkey(&e.ver) >= vec![1, 3], crate::ytdlp::vkey(&e.ver) >= vec![1, 4]);
             match v["cmd"].as_str() {
-                Some("hello") => json!({"ok": true, "ext": e.ver, "studio": new}),
+                Some("hello") => json!({"ok": true, "ext": e.ver, "studio": new, "catch": catch}),
+                // tiện ích cũ không trả lời lệnh lạ, nên chỉ hỏi từ bản 1.4
+                Some("captures") if catch => e.ask(&json!({"cmd": "captures", "id": v["id"]}), 6).unwrap_or_else(|| no("extension disconnected")),
                 Some("export") => e.ask(&json!({"cmd": "export"}), 10).unwrap_or_else(|| no("extension disconnected")),
                 Some("studio") if new => e.ask(&json!({"cmd": "studio", "authuser": v["authuser"], "page": v["page"], "channel": v["channel"], "tries": v["tries"]}), 55).unwrap_or_else(|| no("extension disconnected")),
                 _ => no("unauthorized"),
