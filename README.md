@@ -27,8 +27,10 @@
 
 | Version | How to get it |
 |---|---|
-| **2.2 (this branch)** | No ready-made download yet: [build it from source](#build-from-source) |
+| **2.2 (this branch, test version)** | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/download/v2.2.0/ChatOverlay-windows.zip) for Windows 10 / 11, 64-bit. FFmpeg, yt-dlp and N_m3u8DL-CLI are included |
 | **1.3.x (Python, stable)** | [Latest release](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest), for Windows and macOS. It has no VTVGo downloads, captions tab or queue |
+
+Extract the **whole zip** into its own folder, then run `ChatOverlay.exe`. Do not run it from inside the zip viewer or copy the exe out on its own. The app is not signed, so Windows SmartScreen may warn on first launch: press **More info**, then **Run anyway**. Release notes and the SHA-256 are on the [release page](https://github.com/Friendzoner49/youtube-chat-overlay/releases/tag/v2.2.0).
 
 ## What it does
 

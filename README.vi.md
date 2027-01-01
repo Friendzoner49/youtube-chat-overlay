@@ -27,8 +27,10 @@
 
 | Bản | Cách lấy |
 |---|---|
-| **2.2 (nhánh này)** | Chưa có file tải sẵn: [tự build từ mã nguồn](#tự-build-từ-mã-nguồn) |
+| **2.2 (nhánh này, bản thử nghiệm)** | [**ChatOverlay-windows.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/download/v2.2.0/ChatOverlay-windows.zip) cho Windows 10 / 11, 64-bit. Đã kèm FFmpeg, yt-dlp và N_m3u8DL-CLI |
 | **1.3.x (Python, ổn định)** | [Bản phát hành mới nhất](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest), cho Windows và macOS. Bản này không có tải VTVGo, tab Phụ đề và hàng đợi |
+
+Giải nén **toàn bộ file zip** vào một thư mục riêng rồi chạy `ChatOverlay.exe`. Đừng chạy ngay trong cửa sổ xem zip hay chép riêng file exe ra ngoài. App chưa có chữ ký số nên lần đầu Windows SmartScreen có thể cảnh báo: bấm **More info** (Thông tin thêm) rồi **Run anyway** (Vẫn chạy). Ghi chú và mã SHA-256 nằm ở [trang phát hành](https://github.com/Friendzoner49/youtube-chat-overlay/releases/tag/v2.2.0).
 
 ## App làm được gì
 

@@ -2,7 +2,8 @@ name: Build
 
 on:
   push:
-    tags: ["v*"]
+    # Chỉ dựng bản Python 1.x. Bản Rust 2.x phát hành riêng. / Python 1.x only; the Rust 2.x releases are made separately.
+    tags: ["v1.*"]
   workflow_dispatch: {}
 
 jobs:
