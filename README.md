@@ -16,10 +16,6 @@
 
 <p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
 
-> **This repo holds two apps, one per branch.** Pick the app you need in the [Download](#download) table.
-> - **ChatOverlay** (`master` branch, this page): turns a live-chat replay into a transparent overlay video, and downloads YouTube videos.
-> - **[PewPew Tracker](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker)** (`pewpew-tracker` branch, Vietnamese UI): a Windows app that tracks progress on cutting talkshow clips from PewPew's live streams, with a posting schedule and a web page for helpers. Its **Open in ChatOverlay** button pastes the link straight into ChatOverlay's Download video tab. See [PewPew Tracker](#pewpew-tracker) below.
-
 <p align="center"><img src="docs/styles.png" alt="Three chat styles: text only, bubbles, panel"></p>
 
 ## Download
@@ -30,7 +26,6 @@ No Python needed. Unzip and run.
 |---|---|---|
 | [**Windows** 10 / 11 (64-bit)](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-windows.zip) | ~36 MB | **Unzip the whole folder**, then run `ChatOverlay.exe`. FFmpeg is included |
 | [**macOS** (Apple Silicon)](https://github.com/Friendzoner49/youtube-chat-overlay/releases/latest/download/ChatOverlay-macos.zip) | ~21 MB | Needs FFmpeg (`brew install ffmpeg`). Unsigned: see [first launch on macOS](#macos-first-launch) |
-| [**PewPew Tracker** (Windows 10 / 11)](https://github.com/Friendzoner49/youtube-chat-overlay/releases/download/tracker-latest/PewPewTracker-windows-x64.zip) | ~25 MB | The other app in this repo. See [PewPew Tracker](#pewpew-tracker) |
 
 All releases and change notes: [Releases](https://github.com/Friendzoner49/youtube-chat-overlay/releases). Builds are produced automatically by GitHub Actions from this repository.
 
@@ -94,13 +89,14 @@ Two more choices fetch everything in one go: *Video + audio (merged) + chat*, an
 
 HDR streams are avoided whenever an SDR version exists; DRM-protected streams are skipped. Age-restricted or members-only videos use the same `cookies.txt` as the chat download.
 
-### Automatic downloads for PewPew Tracker
+### Automatic downloads from another app on your PC
 
-From 1.3.3, PewPew Tracker on the same PC can hand ChatOverlay the videos you approved in its **Tải hôm nay** list. Tracker writes the list to `auto-queue.json` in `%LOCALAPPDATA%\ChatOverlay`; while the ChatOverlay window is open and idle, it downloads them one by one (video, audio, chat) into Tracker's source folder and writes progress to `auto-status.json`. A failing video is retried once after 10 minutes; turning automatic download off in Tracker stops the current video. Only programs on your PC can write that file, so a web page can't start a download; the `chatoverlay://` address still only fills in a link.
+From 1.3.3, another program on the same PC can hand ChatOverlay a list of videos to download, for example a schedule app where you approve each day's list. That program writes the list to `auto-queue.json` in `%LOCALAPPDATA%\ChatOverlay`, with the folder to save into; while the ChatOverlay window is open and idle, it downloads them one by one (video, audio, chat) and writes progress to `auto-status.json`. A failing video is retried once after 10 minutes; when the program turns the list off, ChatOverlay stops the current video and keeps the part already downloaded. Only programs on your PC can write that file, so a web page can't start a download; the `chatoverlay://` address still only fills in a link.
+
 
 ### Opening links from a web page (chatoverlay://)
 
-Since 1.3.1, the PewPew Tracker schedule page has an **Open in ChatOverlay** button next to each video to download. Clicking it opens ChatOverlay (or brings the open window forward) with the link already pasted in the Download video tab; you only press **Download video**. The app never starts a download by itself and only accepts YouTube links.
+Since 1.3.1, a web page or app can link to `chatoverlay://download?url=<YouTube link>`, for example an **Open in ChatOverlay** button next to each video to download. Clicking it opens ChatOverlay (or brings the open window forward) with the link already pasted in the Download video tab; you only press **Download video**. The app never starts a download by itself and only accepts YouTube links.
 
 On every start the Windows build registers the `chatoverlay://` address for the current Windows user (`HKEY_CURRENT_USER\Software\Classes\chatoverlay`, no admin rights needed), so open the app once before using the button. The first time, the browser asks whether to open ChatOverlay: choose Open. Other web pages can call this address too, but it only fills one YouTube link into the field and does nothing else.
 
@@ -267,22 +263,6 @@ These margins are also used to compute the DaVinci *Position X/Y* printed in the
 5. The app rewrites the MOV sample table so every output frame points at the right compressed frame. Repeated frames share data and the result is a normal constant-frame-rate MOV. Other formats are converted from a lossless intermediate built the same way.
 
 In testing, all eight output types had exactly the expected number of frames, and every sampled frame (including mid-animation frames at 60 fps) showed the right chat state at the right time.
-
-## PewPew Tracker
-
-<p align="center"><img src="https://raw.githubusercontent.com/Friendzoner49/youtube-chat-overlay/pewpew-tracker/docs/media/preview.gif" alt="PewPew Tracker preview (sample data)" width="720"></p>
-
-A small Windows app (Rust) for tracking progress on re-cutting PewPew's livestream talkshows. Its interface is in Vietnamese. It is read-only: it never downloads videos, deletes files or changes anything on YouTube.
-
-- **Day queue** that ticks off days already clipped on your channel (also matching clips dated 1 to 2 days off).
-- **To do** list alternating Non-Talkshow (PewPew Show first, then IRL) and Talkshow; a **live-no-talkshow** label for skipped streams.
-- **Posting schedule**, reading scheduled times from YouTube if you connect your channel (read-only scope).
-- **Web schedule** (Cloudflare Pages, free) for helpers, with **Open Google Drive to upload** and **Open in ChatOverlay** buttons.
-- **Self-update** from this repo's Releases, verified by SHA-256.
-
-Download: [**PewPewTracker-windows-x64.zip**](https://github.com/Friendzoner49/youtube-chat-overlay/releases/download/tracker-latest/PewPewTracker-windows-x64.zip) (newest; older ones are [here](https://github.com/Friendzoner49/youtube-chat-overlay/releases?q=tracker&expanded=true)). Full guide (Vietnamese): [the pewpew-tracker branch README](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) and [HUONG-DAN](https://github.com/Friendzoner49/youtube-chat-overlay/blob/pewpew-tracker/docs/HUONG-DAN.txt). Source: the [`pewpew-tracker`](https://github.com/Friendzoner49/youtube-chat-overlay/tree/pewpew-tracker) branch, kept apart from ChatOverlay's code.
-
-**Release note:** ChatOverlay releases use tags like `v1.3.1` (built and published by GitHub Actions). Tracker releases use tags like `tracker-v…` on the `pewpew-tracker` branch: open the **Actions** tab, pick **PewPew Tracker release** and press **Run workflow**. GitHub builds the Windows package and creates the release with the zip, never marked latest, so ChatOverlay's "latest" download links above keep working.
 
 ## License
 
